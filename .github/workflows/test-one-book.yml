@@ -1,0 +1,25 @@
+name: 価格取得テスト（1冊）
+
+on:
+  workflow_dispatch:
+    inputs:
+      asin:
+        description: "調べたいKindle本のASIN（B0から始まる10文字。複数ならスペース区切り）"
+        required: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: 価格を取りに行く
+        env:
+          CREATORS_CLIENT_ID: ${{ secrets.CREATORS_CLIENT_ID }}
+          CREATORS_CLIENT_SECRET: ${{ secrets.CREATORS_CLIENT_SECRET }}
+          CREATORS_VERSION: ${{ secrets.CREATORS_VERSION }}
+          PARTNER_TAG: ${{ secrets.PARTNER_TAG }}
+        run: python test_one_book.py ${{ github.event.inputs.asin }}
