@@ -1,0 +1,163 @@
+"""
+Kindleマンガのセール作品を集めて、値段を毎回記録するスクリプト。
+
+- data/items.json   … 今回見つかった作品の一覧（最新の状態）
+- data/history.json … 作品ごとの値段の記録（いつ・いくらだったか）
+
+Amazonのルールで、検索1回につき最大10件・10ページまで。
+なので「キーワード × ページ」を何通りも回して、なるべく多く拾う。
+"""
+import json
+import os
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+from test_one_book import MARKETPLACE, env, get_token
+
+SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
+JST = timezone(timedelta(hours=9))
+KINDLE_MANGA_NODE = "2293143051"  # Kindleストア > Kindleマンガ
+
+# 拾い方のパターン（キーワード）。増やすほど拾える作品が増える
+QUERIES = [
+    "コミックスDIGITAL",
+    "コミックス",
+    "コミック",
+    "マンガ",
+    "漫画",
+    "1巻",
+    "無料",
+    "期間限定",
+]
+MAX_PAGES = int(os.environ.get("MAX_PAGES", "10"))
+MIN_SAVING = int(os.environ.get("MIN_SAVING", "30"))  # 紙の本と比べて何%以上安いもの
+
+RESOURCES = [
+    "itemInfo.title",
+    "itemInfo.byLineInfo",
+    "images.primary.large",
+    "offersV2.listings.price",
+    "offersV2.listings.dealDetails",
+    "offersV2.listings.loyaltyPoints",
+]
+
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+
+
+def search(token, partner_tag, keywords, page):
+    body = {
+        "keywords": keywords,
+        "searchIndex": "KindleStore",
+        "browseNodeId": KINDLE_MANGA_NODE,
+        "minSavingPercent": MIN_SAVING,
+        "itemCount": 10,
+        "itemPage": page,
+        "marketplace": MARKETPLACE,
+        "partnerTag": partner_tag,
+        "resources": RESOURCES,
+    }
+    for attempt in range(3):
+        res = requests.post(SEARCH_URL, headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "x-marketplace": MARKETPLACE,
+        }, json=body, timeout=30)
+        if res.status_code == 429:  # 速すぎ。少し待って再挑戦
+            time.sleep(3 * (attempt + 1))
+            continue
+        break
+    if res.status_code != 200:
+        print(f"  [{keywords} p{page}] エラー {res.status_code}: {res.text[:200]}")
+        return None
+    return ((res.json().get("searchResult") or {}).get("items")) or []
+
+
+def pick(item):
+    """APIの返事から、サイトに必要なところだけ取り出す"""
+    info = item.get("itemInfo") or {}
+    title = ((info.get("title") or {}).get("displayValue")) or ""
+    authors = [c.get("name") for c in ((info.get("byLineInfo") or {}).get("contributors") or []) if c.get("name")]
+    image = ((((item.get("images") or {}).get("primary") or {}).get("large") or {}).get("url"))
+    listings = ((item.get("offersV2") or {}).get("listings")) or []
+    if not listings:
+        return None
+    l = listings[0]
+    price = l.get("price") or {}
+    amount = ((price.get("money") or {}).get("amount"))
+    if amount is None:
+        return None
+    return {
+        "asin": item.get("asin"),
+        "title": title,
+        "authors": authors[:3],
+        "image": image,
+        "price": amount,
+        "paper_price": (((price.get("savingBasis") or {}).get("money") or {}).get("amount")),
+        "saving_percent": ((price.get("savings") or {}).get("percentage")),
+        "points": ((l.get("loyaltyPoints") or {}).get("points")),
+        "deal": l.get("dealDetails"),
+        "url": item.get("detailPageURL"),
+    }
+
+
+def load(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return default
+
+
+def save(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+
+
+def main():
+    os.makedirs(DATA_DIR, exist_ok=True)
+    token = get_token(env("CREATORS_CLIENT_ID"), env("CREATORS_CLIENT_SECRET"), env("CREATORS_VERSION"))
+    tag = env("PARTNER_TAG")
+    now = datetime.now(JST).strftime("%Y-%m-%d %H:%M")
+
+    found = {}
+    for q in QUERIES:
+        new_in_query = 0
+        for page in range(1, MAX_PAGES + 1):
+            items = search(token, tag, q, page)
+            time.sleep(1.1)  # Amazonの回数制限（1秒1回）を守る
+            if not items:
+                break
+            for it in items:
+                p = pick(it)
+                if p and p["asin"] not in found:
+                    found[p["asin"]] = p
+                    new_in_query += 1
+        print(f"「{q}」: 新しく {new_in_query} 件（合計 {len(found)} 件）")
+
+    if not found:
+        sys.exit("[エラー] 1件も取れませんでした")
+
+    # 値段の記録を更新（前回と値段が変わったときだけ書き足す）
+    history = load(os.path.join(DATA_DIR, "history.json"), {})
+    for asin, p in found.items():
+        rec = history.setdefault(asin, {"title": p["title"], "prices": []})
+        if not rec["prices"] or rec["prices"][-1][1] != p["price"]:
+            rec["prices"].append([now, p["price"]])
+        rec["last_seen"] = now
+
+    items = sorted(found.values(), key=lambda x: (x["price"], -(x["saving_percent"] or 0)))
+    save(os.path.join(DATA_DIR, "items.json"), {"updated": now, "count": len(items), "items": items})
+    save(os.path.join(DATA_DIR, "history.json"), history)
+
+    cheap = sum(1 for x in items if x["price"] <= 110)
+    free = sum(1 for x in items if x["price"] == 0)
+    print(f"\n=== 完了: {len(items)} 件（110円以下 {cheap} 件 / 無料 {free} 件） ===")
+    for x in items[:15]:
+        print(f"  {x['price']:>5}円 ({x['saving_percent']}%OFF) {x['title'][:40]}")
+
+
+if __name__ == "__main__":
+    main()
