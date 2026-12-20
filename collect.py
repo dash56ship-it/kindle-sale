@@ -19,21 +19,31 @@ from test_one_book import MARKETPLACE, env, get_token
 
 SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
 JST = timezone(timedelta(hours=9))
-KINDLE_MANGA_NODE = "2293143051"  # Kindleストア > Kindleマンガ
-
-# 拾い方のパターン（キーワード）。増やすほど拾える作品が増える
+# 拾い方のパターン（主なマンガのレーベル名）。増やすほど拾える作品が増える
 QUERIES = [
-    "コミックスDIGITAL",
-    "コミックス",
+    "ジャンプコミックスDIGITAL",
+    "ヤングジャンプコミックスDIGITAL",
+    "マーガレットコミックスDIGITAL",
+    "週刊少年マガジンコミックス",
+    "講談社コミックス",
+    "ヤンマガKCスペシャル",
+    "モーニングコミックス",
+    "少年サンデーコミックス",
+    "ビッグコミックス",
+    "フラワーコミックス",
+    "角川コミックス・エース",
+    "MFコミックス",
+    "ガンガンコミックス",
+    "ヤングアニマルコミックス",
+    "バンチコミックス",
+    "秋田書店",
     "コミック",
     "マンガ",
-    "漫画",
-    "1巻",
-    "無料",
-    "期間限定",
 ]
+# 安い順・おすすめ順の2通りで並べて、それぞれ最大10ページ見る
+SORTS = ["Price:LowToHigh", "Featured"]
 MAX_PAGES = int(os.environ.get("MAX_PAGES", "10"))
-MIN_SAVING = int(os.environ.get("MIN_SAVING", "30"))  # 紙の本と比べて何%以上安いもの
+MAX_PRICE = int(os.environ.get("MAX_PRICE", "330"))  # この値段（円）以下だけ集める
 
 RESOURCES = [
     "itemInfo.title",
@@ -47,12 +57,12 @@ RESOURCES = [
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
 
-def search(token, partner_tag, keywords, page):
+def search(token, partner_tag, keywords, page, sort):
     body = {
         "keywords": keywords,
         "searchIndex": "KindleStore",
-        "browseNodeId": KINDLE_MANGA_NODE,
-        "minSavingPercent": MIN_SAVING,
+        "maxPrice": MAX_PRICE,
+        "sortBy": sort,
         "itemCount": 10,
         "itemPage": page,
         "marketplace": MARKETPLACE,
@@ -125,16 +135,17 @@ def main():
     found = {}
     for q in QUERIES:
         new_in_query = 0
-        for page in range(1, MAX_PAGES + 1):
-            items = search(token, tag, q, page)
-            time.sleep(1.1)  # Amazonの回数制限（1秒1回）を守る
-            if not items:
-                break
-            for it in items:
-                p = pick(it)
-                if p and p["asin"] not in found:
-                    found[p["asin"]] = p
-                    new_in_query += 1
+        for sort in SORTS:
+            for page in range(1, MAX_PAGES + 1):
+                items = search(token, tag, q, page, sort)
+                time.sleep(1.1)  # Amazonの回数制限（1秒1回）を守る
+                if not items:
+                    break
+                for it in items:
+                    p = pick(it)
+                    if p and p["price"] <= MAX_PRICE and p["asin"] not in found:
+                        found[p["asin"]] = p
+                        new_in_query += 1
         print(f"「{q}」: 新しく {new_in_query} 件（合計 {len(found)} 件）")
 
     if not found:
