@@ -1,0 +1,26 @@
+name: 検索テスト
+
+on:
+  workflow_dispatch:
+    inputs:
+      keywords:
+        description: "探したい作品名"
+        required: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: 検索する
+        env:
+          CREATORS_CLIENT_ID: ${{ secrets.CREATORS_CLIENT_ID }}
+          CREATORS_CLIENT_SECRET: ${{ secrets.CREATORS_CLIENT_SECRET }}
+          CREATORS_VERSION: ${{ secrets.CREATORS_VERSION }}
+          PARTNER_TAG: ${{ secrets.PARTNER_TAG }}
+          KEYWORDS: ${{ github.event.inputs.keywords }}
+        run: python search_test.py "$KEYWORDS"
