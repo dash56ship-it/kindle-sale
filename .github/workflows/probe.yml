@@ -2,6 +2,10 @@ name: 調査用
 
 on:
   workflow_dispatch:
+    inputs:
+      asins:
+        description: "ASIN（スペース区切り）"
+        required: false
 
 jobs:
   probe:
@@ -18,4 +22,5 @@ jobs:
           CREATORS_CLIENT_SECRET: ${{ secrets.CREATORS_CLIENT_SECRET }}
           CREATORS_VERSION: ${{ secrets.CREATORS_VERSION }}
           PARTNER_TAG: ${{ secrets.PARTNER_TAG }}
+          ASINS: ${{ github.event.inputs.asins }}
         run: python probe.py
