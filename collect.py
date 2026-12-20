@@ -59,6 +59,9 @@ SKIP_TITLE = re.compile(
     r"^[0-9０-９]+話|[0-9０-９]話[ 　(（]|第[0-9０-９]+話|最終話|話販売|単話|分冊版|話売り|マイクロ"
     r"|試読|試し読み|ためし読み|無料版|【無料】|むりょう|連載版|週刊配信|お試し|パック|番外編|読切|雑誌"
 )
+# 「紙の本の価格」が無くて、この値段より安い本は「分冊版」とみなして載せない
+# （分冊版は紙の本が無いので、Amazonが比較価格を出さない）
+BUNSATSU_PRICE = int(os.environ.get("BUNSATSU_PRICE", "99"))
 # ページ数がこれより少ない本は「1話だけの本」とみなして載せない
 MIN_PAGES = int(os.environ.get("MIN_PAGES", "80"))
 
@@ -135,6 +138,27 @@ def pick(item):
     }
 
 
+def load_exclude():
+    """exclude.txt に書いた作品名・ASINは載せない（1行に1つ）"""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "exclude.txt")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return [l.strip() for l in f if l.strip() and not l.startswith("#")]
+    except FileNotFoundError:
+        return []
+
+
+def skip(p, excludes):
+    """載せない本ならTrue"""
+    if SKIP_TITLE.search(p["title"]):
+        return True
+    if str(p["pages"] or "").isdigit() and int(p["pages"]) < MIN_PAGES:
+        return True
+    if 0 < p["price"] < BUNSATSU_PRICE and not p["paper_price"]:
+        return True
+    return any(e == p["asin"] or e in p["title"] for e in excludes)
+
+
 def load(path, default):
     try:
         with open(path, encoding="utf-8") as f:
@@ -154,6 +178,7 @@ def main():
     tag = env("PARTNER_TAG")
     now = datetime.now(JST).strftime("%Y-%m-%d %H:%M")
 
+    excludes = load_exclude()
     found = {}
     for q in QUERIES:
         new_in_query = 0
@@ -165,9 +190,7 @@ def main():
                     break
                 for it in items:
                     p = pick(it)
-                    if (p and p["price"] <= MAX_PRICE and p["asin"] not in found
-                            and not SKIP_TITLE.search(p["title"])
-                            and not (str(p["pages"] or "").isdigit() and int(p["pages"]) < MIN_PAGES)):
+                    if p and p["price"] <= MAX_PRICE and p["asin"] not in found and not skip(p, excludes):
                         found[p["asin"]] = p
                         new_in_query += 1
         print(f"「{q}」: 新しく {new_in_query} 件（合計 {len(found)} 件）")
