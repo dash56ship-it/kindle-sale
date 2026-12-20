@@ -9,6 +9,7 @@ Amazonのルールで、検索1回につき最大10件・10ページまで。
 """
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -40,10 +41,16 @@ QUERIES = [
     "コミック",
     "マンガ",
 ]
-# 安い順・おすすめ順の2通りで並べて、それぞれ最大10ページ見る
-SORTS = ["Price:LowToHigh", "Featured"]
-MAX_PAGES = int(os.environ.get("MAX_PAGES", "10"))
 MAX_PRICE = int(os.environ.get("MAX_PRICE", "330"))  # この値段（円）以下だけ集める
+# 探し方: (並び順, 最低価格, 最高価格, 見るページ数)
+#   有料のセール作品をしっかり拾い、無料作品は少しだけ拾う
+PASSES = [
+    ("Price:LowToHigh", 1, MAX_PRICE, 10),
+    ("Featured", 1, MAX_PRICE, 10),
+    ("Featured", None, 0, 3),
+]
+# 1話ずつの「単話」はサイトに載せない
+SKIP_TITLE = re.compile(r"^\d+話|単話|分冊版|話売り|【第\d+話】")
 
 RESOURCES = [
     "itemInfo.title",
@@ -57,11 +64,11 @@ RESOURCES = [
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
 
-def search(token, partner_tag, keywords, page, sort):
+def search(token, partner_tag, keywords, page, sort, min_price, max_price):
     body = {
         "keywords": keywords,
         "searchIndex": "KindleStore",
-        "maxPrice": MAX_PRICE,
+        "maxPrice": max_price,
         "sortBy": sort,
         "itemCount": 10,
         "itemPage": page,
@@ -69,6 +76,8 @@ def search(token, partner_tag, keywords, page, sort):
         "partnerTag": partner_tag,
         "resources": RESOURCES,
     }
+    if min_price is not None:
+        body["minPrice"] = min_price
     for attempt in range(3):
         res = requests.post(SEARCH_URL, headers={
             "Authorization": f"Bearer {token}",
@@ -135,15 +144,16 @@ def main():
     found = {}
     for q in QUERIES:
         new_in_query = 0
-        for sort in SORTS:
-            for page in range(1, MAX_PAGES + 1):
-                items = search(token, tag, q, page, sort)
+        for sort, lo, hi, pages in PASSES:
+            for page in range(1, pages + 1):
+                items = search(token, tag, q, page, sort, lo, hi)
                 time.sleep(1.1)  # Amazonの回数制限（1秒1回）を守る
                 if not items:
                     break
                 for it in items:
                     p = pick(it)
-                    if p and p["price"] <= MAX_PRICE and p["asin"] not in found:
+                    if (p and p["price"] <= MAX_PRICE and p["asin"] not in found
+                            and not SKIP_TITLE.search(p["title"])):
                         found[p["asin"]] = p
                         new_in_query += 1
         print(f"「{q}」: 新しく {new_in_query} 件（合計 {len(found)} 件）")
@@ -166,7 +176,7 @@ def main():
     cheap = sum(1 for x in items if x["price"] <= 110)
     free = sum(1 for x in items if x["price"] == 0)
     print(f"\n=== 完了: {len(items)} 件（110円以下 {cheap} 件 / 無料 {free} 件） ===")
-    for x in items[:15]:
+    for x in [i for i in items if i["price"] > 0][:20]:
         print(f"  {x['price']:>5}円 ({x['saving_percent']}%OFF) {x['title'][:40]}")
 
 
