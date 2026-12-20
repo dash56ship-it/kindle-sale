@@ -70,6 +70,7 @@ RESOURCES = [
     "itemInfo.byLineInfo",
     "itemInfo.contentInfo",
     "images.primary.large",
+    "browseNodeInfo.browseNodes",
     "offersV2.listings.price",
     "offersV2.listings.dealDetails",
     "offersV2.listings.loyaltyPoints",
@@ -113,6 +114,8 @@ def pick(item):
     info = item.get("itemInfo") or {}
     title = ((info.get("title") or {}).get("displayValue")) or ""
     authors = [c.get("name") for c in ((info.get("byLineInfo") or {}).get("contributors") or []) if c.get("name")]
+    nodes = [n.get("displayName") for n in ((item.get("browseNodeInfo") or {}).get("browseNodes") or [])
+             if n.get("displayName")]
     pages = (((info.get("contentInfo") or {}).get("pagesCount") or {}).get("displayValue"))
     image = ((((item.get("images") or {}).get("primary") or {}).get("large") or {}).get("url"))
     listings = ((item.get("offersV2") or {}).get("listings")) or []
@@ -135,6 +138,7 @@ def pick(item):
         "deal": l.get("dealDetails"),
         "url": item.get("detailPageURL"),
         "pages": pages,
+        "nodes": nodes,
     }
 
 
@@ -203,6 +207,11 @@ def main():
 
     cheap = sum(1 for x in items if x["price"] <= 110)
     free = sum(1 for x in items if x["price"] == 0)
+    from collections import Counter
+    node_count = Counter(n for x in items for n in set(x.get("nodes") or []))
+    print("\n--- よく出てくる分類・キャンペーン名 ---")
+    for name, c in node_count.most_common(80):
+        print(f"  {c:>4} {name}")
     with_pages = sum(1 for x in items if x.get("pages"))
     print(f"ページ数が分かった本: {with_pages} / {len(items)}")
     print(f"\n=== 完了: {len(items)} 件（110円以下 {cheap} 件 / 無料 {free} 件） ===")
