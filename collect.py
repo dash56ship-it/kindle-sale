@@ -42,12 +42,14 @@ QUERIES = [
     "マンガ",
 ]
 MAX_PRICE = int(os.environ.get("MAX_PRICE", "330"))  # この値段（円）以下だけ集める
+# Amazonの検索では値段を「円×100」で指定する（例: 330円 → 33000）
+YEN = 100
 # 探し方: (並び順, 最低価格, 最高価格, 見るページ数)
 #   有料のセール作品をしっかり拾い、無料作品は少しだけ拾う
 PASSES = [
-    ("Price:LowToHigh", 1, MAX_PRICE, 10),
-    ("Featured", 1, MAX_PRICE, 10),
-    ("Featured", None, 0, 3),
+    ("Price:LowToHigh", 1 * YEN, MAX_PRICE * YEN, 10),
+    ("Featured", 1 * YEN, MAX_PRICE * YEN, 10),
+    ("Featured", None, 1, 3),
 ]
 # 1話ずつの「単話」はサイトに載せない
 SKIP_TITLE = re.compile(r"^\d+話|単話|分冊版|話売り|【第\d+話】")
