@@ -52,7 +52,7 @@ PASSES = [
     ("Featured", None, 1, 3),
 ]
 # 1話ずつの「単話」はサイトに載せない
-SKIP_TITLE = re.compile(r"^\d+話|単話|分冊版|話売り|【第\d+話】")
+SKIP_TITLE = re.compile(r"^[0-9０-９]+話|[0-9０-９]話[ 　]|単話|分冊版|話売り|【第[0-9０-９]+話】")
 
 RESOURCES = [
     "itemInfo.title",
