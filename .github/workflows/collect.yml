@@ -1,4 +1,4 @@
-name: セール作品を集める
+name: サイトを更新
 
 on:
   workflow_dispatch:
@@ -7,14 +7,16 @@ on:
     - cron: "7 9 * * *"   # 毎夕18時7分（日本時間）
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: collect
+  group: pages
   cancel-in-progress: false
 
 jobs:
-  collect:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,17 +24,26 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests
-      - name: 集める
+      - name: セール作品を集める
         env:
           CREATORS_CLIENT_ID: ${{ secrets.CREATORS_CLIENT_ID }}
           CREATORS_CLIENT_SECRET: ${{ secrets.CREATORS_CLIENT_SECRET }}
           CREATORS_VERSION: ${{ secrets.CREATORS_VERSION }}
           PARTNER_TAG: ${{ secrets.PARTNER_TAG }}
         run: python collect.py
-      - name: 記録を保存する
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/
-          git diff --cached --quiet || git commit -m "セール情報を更新"
-          git push
+      - name: ページを作る
+        run: python build.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

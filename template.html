@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__SITE_NAME__｜Kindleマンガのセール・無料まとめ</title>
+<meta name="description" content="Kindleマンガのセール・無料・ポイント還元の作品を1日2回自動でまとめています。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fff8ef;--card:#fff;--ink:#2b2118;--sub:#7a6a5c;--accent:#ff5a36;--accent2:#ffb400;--line:#f0e3d3;--free:#1aa260;--pt:#2f6fdb}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"M PLUS Rounded 1c",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  a{color:inherit}
+  header{background:var(--accent);color:#fff;padding:16px 16px 12px;position:sticky;top:0;z-index:10;box-shadow:0 2px 0 #d9431f}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:1000px;margin:0 auto}
+  h1{font-size:1.2rem;font-weight:800}
+  .updated{font-size:.72rem;text-align:right;opacity:.95}
+  .search{max-width:1000px;margin:10px auto 0}
+  .search input{width:100%;padding:10px 14px;border-radius:12px;border:none;font:inherit;font-size:.95rem}
+  .notice{max-width:1000px;margin:10px auto 0;padding:0 16px;font-size:.72rem;color:var(--sub)}
+  nav{max-width:1000px;margin:0 auto;padding:10px 16px 4px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{flex:none;border:2px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:700;font-size:.85rem;padding:7px 14px;border-radius:99px;cursor:pointer}
+  nav button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .bar{max-width:1000px;margin:0 auto;padding:6px 16px;display:flex;justify-content:space-between;align-items:center;font-size:.8rem;color:var(--sub)}
+  .bar select{font:inherit;font-size:.8rem;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:#fff}
+  main{max-width:1000px;margin:0 auto;padding:4px 16px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}
+  .card{background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line);display:flex;flex-direction:column}
+  .cover{aspect-ratio:3/4;position:relative;background:#f3e7d8;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .cover img{width:100%;height:100%;object-fit:contain;background:#fff}
+  .cover .noimg{padding:12px;font-weight:800;text-align:center;color:var(--sub);font-size:.9rem}
+  .off{position:absolute;top:8px;left:8px;background:var(--accent);color:#fff;font-size:.72rem;padding:3px 8px;border-radius:8px;font-weight:800}
+  .off.free{background:var(--free)}
+  .ptb{position:absolute;top:8px;right:8px;background:var(--pt);color:#fff;font-size:.66rem;padding:3px 7px;border-radius:8px;font-weight:700}
+  .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+  .name{font-weight:800;font-size:.92rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .au{font-size:.7rem;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vol{font-size:.75rem;color:var(--sub)}
+  .price b{font-size:1.15rem;color:var(--accent)}
+  .basis{font-size:.68rem;color:var(--sub)}
+  .btn{margin-top:auto;display:block;text-align:center;background:var(--accent2);color:var(--ink);text-decoration:none;font-weight:800;font-size:.85rem;padding:8px;border-radius:10px}
+  details{font-size:.78rem}
+  summary{cursor:pointer;color:var(--sub);padding:4px 0}
+  details ul{list-style:none;max-height:220px;overflow:auto;border-top:1px dashed var(--line);margin-top:4px}
+  details li a{display:flex;justify-content:space-between;gap:8px;padding:5px 2px;text-decoration:none;border-bottom:1px dashed var(--line)}
+  details li span:last-child{font-weight:700;color:var(--accent);flex:none}
+  .more{grid-column:1/-1;text-align:center;padding:8px 0 4px}
+  .more button{font:inherit;font-weight:800;background:#fff;border:2px solid var(--ink);border-radius:99px;padding:10px 28px;cursor:pointer}
+  .empty{grid-column:1/-1;text-align:center;color:var(--sub);padding:40px 0}
+  footer{max-width:1000px;margin:0 auto;padding:8px 16px 32px;font-size:.72rem;color:var(--sub);text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>__SITE_NAME__</h1>
+    <div class="updated">最終更新<br><b>__UPDATED__</b></div>
+  </div>
+  <div class="search"><input id="q" type="search" placeholder="作品名・作者名でさがす"></div>
+</header>
+
+<p class="notice">表示している価格は __UPDATED__ 時点のものです。価格と在庫は表示日時時点のもので、変わることがあります。購入前に必ずAmazonで価格をご確認ください。</p>
+
+<nav id="tabs">
+  <button data-f="all" class="on">全セール</button>
+  <button data-f="free">無料</button>
+  <button data-f="cheap">110円以下</button>
+  <button data-f="off">50%OFF以上</button>
+  <button data-f="pt">ポイント還元</button>
+</nav>
+
+<div class="bar">
+  <span id="count"></span>
+  <select id="sort" aria-label="並び替え">
+    <option value="vols">対象の巻数が多い順</option>
+    <option value="price">安い順</option>
+    <option value="off">割引率が高い順</option>
+  </select>
+</div>
+
+<main id="list"></main>
+
+<footer>
+  Amazonのアソシエイトとして、当サイトは適格販売により収入を得ています。当サイトの商品リンクにはアフィリエイト広告が含まれます。<br>
+  当サイトはAmazonの公式サイトではありません。掲載情報はAmazonのCreators APIから1日2回自動で取得しています。<br>
+  割引率は、Amazonが表示する比較価格（主に紙の本の価格）との比較です。
+</footer>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const PAGE = 60;
+let filter = "all", shown = PAGE;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const yen = n => n.toLocaleString("ja-JP") + "円";
+
+function match(s) {
+  if (filter === "free") return s.min === 0;
+  if (filter === "cheap") return s.min > 0 && s.min <= 110;
+  if (filter === "off") return s.off >= 50;
+  if (filter === "pt") return s.ptr >= 20;
+  return true;
+}
+
+function priceText(s) {
+  if (s.max === 0) return "無料";
+  if (s.min === s.max) return (s.vols.length > 1 ? "各" : "") + yen(s.min);
+  return yen(s.min) + "〜" + yen(s.max);
+}
+
+function volText(s) {
+  if (s.range && s.vols.length > 1) return `${s.range[0]}〜${s.range[1]}巻（${s.vols.length}冊）`;
+  if (s.range) return `${s.range[0]}巻`;
+  return s.vols.length > 1 ? `${s.vols.length}冊` : "";
+}
+
+function card(s) {
+  const first = s.vols[0];
+  const badge = s.max === 0 ? '<span class="off free">無料</span>'
+              : s.off > 0 ? `<span class="off">最大${s.off}%OFF</span>` : "";
+  const pt = s.ptr >= 20 ? `<span class="ptb">${s.ptr}%還元</span>` : "";
+  const cover = s.img ? `<img src="${esc(s.img)}" alt="${esc(s.n)}" loading="lazy">` : `<div class="noimg">${esc(s.n)}</div>`;
+  const list = s.vols.length > 1 ? `<details><summary>巻ごとに見る</summary><ul>${
+    s.vols.map(v => `<li><a href="${esc(v.u)}" target="_blank" rel="nofollow sponsored noopener"><span>${esc(v.v != null ? v.v + "巻" : v.t)}</span><span>${v.p === 0 ? "無料" : yen(v.p)}</span></a></li>`).join("")
+  }</ul></details>` : "";
+  const basis = first.o && first.o > first.p ? `<div class="basis">紙の本 ${yen(first.o)}</div>` : "";
+  return `<article class="card">
+    <div class="cover">${cover}${badge}${pt}</div>
+    <div class="body">
+      <div class="name">${esc(s.n)}</div>
+      <div class="au">${esc(s.a.join("・"))}</div>
+      <div class="vol">${esc(volText(s))}</div>
+      <div class="price"><b>${priceText(s)}</b></div>
+      ${basis}
+      ${list}
+      <a class="btn" href="${esc(first.u)}" target="_blank" rel="nofollow sponsored noopener">Amazonで見る</a>
+    </div>
+  </article>`;
+}
+
+function render() {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const sort = document.getElementById("sort").value;
+  let list = D.series.filter(s => match(s) && (!q || (s.n + " " + s.a.join(" ")).toLowerCase().includes(q)));
+  if (sort === "price") list.sort((a, b) => a.min - b.min);
+  else if (sort === "off") list.sort((a, b) => b.off - a.off);
+  else list.sort((a, b) => b.vols.length - a.vols.length || a.min - b.min);
+  document.getElementById("count").textContent = `${list.length}作品`;
+  const el = document.getElementById("list");
+  if (!list.length) { el.innerHTML = '<div class="empty">見つかりませんでした</div>'; return; }
+  el.innerHTML = list.slice(0, shown).map(card).join("") +
+    (list.length > shown ? `<div class="more"><button id="more">もっと見る（残り${list.length - shown}作品）</button></div>` : "");
+  const m = document.getElementById("more");
+  if (m) m.onclick = () => { shown += PAGE; render(); };
+}
+
+document.getElementById("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  filter = b.dataset.f; shown = PAGE; render();
+});
+document.getElementById("q").addEventListener("input", () => { shown = PAGE; render(); });
+document.getElementById("sort").addEventListener("change", () => { shown = PAGE; render(); });
+render();
+</script>
+</body>
+</html>

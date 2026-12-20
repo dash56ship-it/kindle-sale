@@ -1,8 +1,11 @@
 """
-Kindleマンガのセール作品を集めて、値段を毎回記録するスクリプト。
+Kindleマンガのセール作品を集めるスクリプト。
 
-- data/items.json   … 今回見つかった作品の一覧（最新の状態）
-- data/history.json … 作品ごとの値段の記録（いつ・いくらだったか）
+- data/items.json … 今回見つかった作品の一覧（ページを作るためだけに使う）
+
+Amazonの規約で、APIのデータは24時間までしか保存できない。
+なので値段の記録は取らず、data/ はGitHubに保存しない（.gitignore）。
+ページを作ったら使い捨てにする。
 
 Amazonのルールで、検索1回につき最大10件・10ページまで。
 なので「キーワード × ページ」を何通りも回して、なるべく多く拾う。
@@ -52,7 +55,7 @@ PASSES = [
     ("Featured", None, 1, 3),
 ]
 # 1話ずつの「単話」はサイトに載せない
-SKIP_TITLE = re.compile(r"^[0-9０-９]+話|[0-9０-９]話[ 　]|単話|分冊版|話売り|【第[0-9０-９]+話】")
+SKIP_TITLE = re.compile(r"^[0-9０-９]+話|[0-9０-９]話[ 　(（]|第[0-9０-９]+話|話販売|単話|分冊版|話売り|マイクロ|試読|連載版|週刊配信|お試し")
 
 RESOURCES = [
     "itemInfo.title",
@@ -163,17 +166,8 @@ def main():
     if not found:
         sys.exit("[エラー] 1件も取れませんでした")
 
-    # 値段の記録を更新（前回と値段が変わったときだけ書き足す）
-    history = load(os.path.join(DATA_DIR, "history.json"), {})
-    for asin, p in found.items():
-        rec = history.setdefault(asin, {"title": p["title"], "prices": []})
-        if not rec["prices"] or rec["prices"][-1][1] != p["price"]:
-            rec["prices"].append([now, p["price"]])
-        rec["last_seen"] = now
-
     items = sorted(found.values(), key=lambda x: (x["price"], -(x["saving_percent"] or 0)))
     save(os.path.join(DATA_DIR, "items.json"), {"updated": now, "count": len(items), "items": items})
-    save(os.path.join(DATA_DIR, "history.json"), history)
 
     cheap = sum(1 for x in items if x["price"] <= 110)
     free = sum(1 for x in items if x["price"] == 0)
