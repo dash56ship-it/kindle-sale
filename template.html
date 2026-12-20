@@ -48,6 +48,19 @@
   .more{grid-column:1/-1;text-align:center;padding:8px 0 4px}
   .more button{font:inherit;font-weight:800;background:#fff;border:2px solid var(--ink);border-radius:99px;padding:10px 28px;cursor:pointer}
   .empty{grid-column:1/-1;text-align:center;color:var(--sub);padding:40px 0}
+  @media (max-width:640px){
+    main{grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 10px 16px}
+    .card{border-radius:12px}
+    .off{top:5px;left:5px;font-size:.6rem;padding:2px 5px;border-radius:6px}
+    .ptb{top:auto;bottom:5px;right:5px;font-size:.56rem;padding:2px 5px;border-radius:6px}
+    .body{padding:7px 7px 8px;gap:2px}
+    .name{font-size:.74rem}
+    .au,.vol,.basis{font-size:.6rem}
+    .price b{font-size:.9rem}
+    .btn{font-size:.7rem;padding:6px 2px;border-radius:8px}
+    details{font-size:.66rem}
+    details li a{padding:4px 0}
+  }
   footer{max-width:1000px;margin:0 auto;padding:8px 16px 32px;font-size:.72rem;color:var(--sub);text-align:center;line-height:1.8}
 </style>
 </head>

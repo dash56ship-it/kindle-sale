@@ -55,11 +55,17 @@ PASSES = [
     ("Featured", None, 1, 3),
 ]
 # 1話ずつの「単話」はサイトに載せない
-SKIP_TITLE = re.compile(r"^[0-9０-９]+話|[0-9０-９]話[ 　(（]|第[0-9０-９]+話|話販売|単話|分冊版|話売り|マイクロ|試読|連載版|週刊配信|お試し")
+SKIP_TITLE = re.compile(
+    r"^[0-9０-９]+話|[0-9０-９]話[ 　(（]|第[0-9０-９]+話|最終話|話販売|単話|分冊版|話売り|マイクロ"
+    r"|試読|試し読み|ためし読み|無料版|【無料】|むりょう|連載版|週刊配信|お試し|パック|番外編|読切|雑誌"
+)
+# ページ数がこれより少ない本は「1話だけの本」とみなして載せない
+MIN_PAGES = int(os.environ.get("MIN_PAGES", "80"))
 
 RESOURCES = [
     "itemInfo.title",
     "itemInfo.byLineInfo",
+    "itemInfo.contentInfo",
     "images.primary.large",
     "offersV2.listings.price",
     "offersV2.listings.dealDetails",
@@ -104,6 +110,7 @@ def pick(item):
     info = item.get("itemInfo") or {}
     title = ((info.get("title") or {}).get("displayValue")) or ""
     authors = [c.get("name") for c in ((info.get("byLineInfo") or {}).get("contributors") or []) if c.get("name")]
+    pages = (((info.get("contentInfo") or {}).get("pagesCount") or {}).get("displayValue"))
     image = ((((item.get("images") or {}).get("primary") or {}).get("large") or {}).get("url"))
     listings = ((item.get("offersV2") or {}).get("listings")) or []
     if not listings:
@@ -124,6 +131,7 @@ def pick(item):
         "points": ((l.get("loyaltyPoints") or {}).get("points")),
         "deal": l.get("dealDetails"),
         "url": item.get("detailPageURL"),
+        "pages": pages,
     }
 
 
@@ -158,7 +166,8 @@ def main():
                 for it in items:
                     p = pick(it)
                     if (p and p["price"] <= MAX_PRICE and p["asin"] not in found
-                            and not SKIP_TITLE.search(p["title"])):
+                            and not SKIP_TITLE.search(p["title"])
+                            and not (str(p["pages"] or "").isdigit() and int(p["pages"]) < MIN_PAGES)):
                         found[p["asin"]] = p
                         new_in_query += 1
         print(f"「{q}」: 新しく {new_in_query} 件（合計 {len(found)} 件）")
@@ -171,6 +180,8 @@ def main():
 
     cheap = sum(1 for x in items if x["price"] <= 110)
     free = sum(1 for x in items if x["price"] == 0)
+    with_pages = sum(1 for x in items if x.get("pages"))
+    print(f"ページ数が分かった本: {with_pages} / {len(items)}")
     print(f"\n=== 完了: {len(items)} 件（110円以下 {cheap} 件 / 無料 {free} 件） ===")
     for x in [i for i in items if i["price"] > 0][:20]:
         print(f"  {x['price']:>5}円 ({x['saving_percent']}%OFF) {x['title'][:40]}")
