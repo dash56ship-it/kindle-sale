@@ -10,12 +10,12 @@ import json
 import os
 import re
 import sys
-from datetime import date, datetime, timedelta, timezone
+
+from campaign_list import load_campaigns
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data", "items.json")
 TEMPLATE = os.path.join(ROOT, "template.html")
-CAMPAIGNS = os.path.join(ROOT, "campaigns.txt")
 OUT_DIR = os.path.join(ROOT, "site")
 
 SITE_NAME = os.environ.get("SITE_NAME", "マンガセール速報")
@@ -45,28 +45,6 @@ def series_of(title):
         vol = int(m.group(1).translate(ZEN))
     base = BRACKET.sub("", VOLUME.sub("", t)).strip(" 　:：-－")
     return (base or t), vol
-
-
-def load_campaigns():
-    """campaigns.txt から、今日やっているキャンペーンだけ読み込む"""
-    today = datetime.now(timezone(timedelta(hours=9))).date()
-    out = []
-    try:
-        with open(CAMPAIGNS, encoding="utf-8") as f:
-            for line in f:
-                if not line.strip() or line.startswith("#"):
-                    continue
-                parts = [p.strip() for p in line.split("|")]
-                if len(parts) < 2:
-                    continue
-                end = date.fromisoformat(parts[2]) if len(parts) > 2 and parts[2] else None
-                if end and end < today:
-                    continue
-                out.append({"name": parts[0], "key": parts[1],
-                            "end": f"{end.month}/{end.day}" if end else ""})
-    except FileNotFoundError:
-        pass
-    return out
 
 
 def is_sale(x):
@@ -129,6 +107,7 @@ def main():
         page = f.read()
     for i, c in enumerate(campaigns):
         c["count"] = sum(1 for s in series if i in s["c"])
+        c.pop("node", None)
     payload = json.dumps({"updated": data["updated"], "campaigns": campaigns, "series": series}, ensure_ascii=False, separators=(",", ":"))
     payload = payload.replace("</", "<\\/")  # ページの中に安全に埋め込むため
     page = page.replace("__SITE_NAME__", html.escape(SITE_NAME))

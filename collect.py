@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from campaign_list import load_campaigns
 from test_one_book import MARKETPLACE, env, get_token
 
 SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
@@ -44,16 +45,21 @@ QUERIES = [
     "コミック",
     "マンガ",
 ]
-MAX_PRICE = int(os.environ.get("MAX_PRICE", "330"))  # この値段（円）以下だけ集める
+MAX_PRICE = int(os.environ.get("MAX_PRICE", "330"))  # 値下げセールは、この値段（円）以下を集める
+POINT_RATE = int(os.environ.get("POINT_RATE", "20"))  # ポイント還元セールは、何%以上の還元を集める
 # Amazonの検索では値段を「円×100」で指定する（例: 330円 → 33000）
 YEN = 100
-# 探し方: (並び順, 最低価格, 最高価格, 見るページ数)
-#   有料のセール作品をしっかり拾い、無料作品は少しだけ拾う
+# 探し方: (並び順, 最低価格, 最高価格, 見るページ数, 種類)
+#   cheap … 安くなっている本 / free … 無料の本（少しだけ） / point … 高めでもポイントが多く付く本
 PASSES = [
-    ("Price:LowToHigh", 1 * YEN, MAX_PRICE * YEN, 10),
-    ("Featured", 1 * YEN, MAX_PRICE * YEN, 10),
-    ("Featured", None, 1, 3),
+    ("Price:LowToHigh", 1 * YEN, MAX_PRICE * YEN, 10, "cheap"),
+    ("Featured", 1 * YEN, MAX_PRICE * YEN, 10, "cheap"),
+    ("Featured", None, 1, 3, "cheap"),
+    ("Featured", (MAX_PRICE + 1) * YEN, None, 10, "point"),
 ]
+# キャンペーンの分類で探すときのキーワード
+CAMPAIGN_QUERIES = ["コミック", "マンガ", "ジャンプコミックスDIGITAL", "講談社コミックス",
+                    "ヤングジャンプコミックスDIGITAL", "角川コミックス・エース"]
 # 1話ずつの「単話」はサイトに載せない
 SKIP_TITLE = re.compile(
     r"^[0-9０-９]+話|[0-9０-９]話[ 　(（]|第[0-9０-９]+話|最終話|話販売|単話|分冊版|話売り|マイクロ"
@@ -79,11 +85,10 @@ RESOURCES = [
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
 
-def search(token, partner_tag, keywords, page, sort, min_price, max_price):
+def search(token, partner_tag, keywords, page, sort, min_price=None, max_price=None, node=None):
     body = {
         "keywords": keywords,
         "searchIndex": "KindleStore",
-        "maxPrice": max_price,
         "sortBy": sort,
         "itemCount": 10,
         "itemPage": page,
@@ -93,6 +98,10 @@ def search(token, partner_tag, keywords, page, sort, min_price, max_price):
     }
     if min_price is not None:
         body["minPrice"] = min_price
+    if max_price is not None:
+        body["maxPrice"] = max_price
+    if node:
+        body["browseNodeId"] = node
     for attempt in range(3):
         res = requests.post(SEARCH_URL, headers={
             "Authorization": f"Bearer {token}",
@@ -152,6 +161,19 @@ def load_exclude():
         return []
 
 
+def point_rate(p):
+    return (p["points"] or 0) * 100 // p["price"] if p["price"] else 0
+
+
+def accept(p, kind):
+    """その探し方で見つけた本を、サイトに載せる候補にするか"""
+    if kind == "cheap":
+        return p["price"] <= MAX_PRICE
+    if kind == "point":
+        return point_rate(p) >= POINT_RATE
+    return True  # campaign … キャンペーン対象はそのまま候補にする
+
+
 def skip(p, excludes):
     """載せない本ならTrue"""
     if SKIP_TITLE.search(p["title"]):
@@ -184,20 +206,30 @@ def main():
 
     excludes = load_exclude()
     found = {}
+
+    def run(q, sort, pages, kind, lo=None, hi=None, node=None):
+        new = 0
+        for page in range(1, pages + 1):
+            items = search(token, tag, q, page, sort, lo, hi, node)
+            time.sleep(1.1)  # Amazonの回数制限（1秒1回）を守る
+            if not items:
+                break
+            for it in items:
+                p = pick(it)
+                if p and p["asin"] not in found and accept(p, kind) and not skip(p, excludes):
+                    found[p["asin"]] = p
+                    new += 1
+        return new
+
     for q in QUERIES:
-        new_in_query = 0
-        for sort, lo, hi, pages in PASSES:
-            for page in range(1, pages + 1):
-                items = search(token, tag, q, page, sort, lo, hi)
-                time.sleep(1.1)  # Amazonの回数制限（1秒1回）を守る
-                if not items:
-                    break
-                for it in items:
-                    p = pick(it)
-                    if p and p["price"] <= MAX_PRICE and p["asin"] not in found and not skip(p, excludes):
-                        found[p["asin"]] = p
-                        new_in_query += 1
-        print(f"「{q}」: 新しく {new_in_query} 件（合計 {len(found)} 件）")
+        new = sum(run(q, sort, pages, kind, lo, hi) for sort, lo, hi, pages, kind in PASSES)
+        print(f"「{q}」: 新しく {new} 件（合計 {len(found)} 件）")
+
+    for c in load_campaigns():
+        if not c["node"]:
+            continue
+        new = sum(run(q, "Featured", 10, "campaign", node=c["node"]) for q in CAMPAIGN_QUERIES)
+        print(f"キャンペーン「{c['name']}」: 新しく {new} 件（合計 {len(found)} 件）")
 
     if not found:
         sys.exit("[エラー] 1件も取れませんでした")
@@ -207,11 +239,8 @@ def main():
 
     cheap = sum(1 for x in items if x["price"] <= 110)
     free = sum(1 for x in items if x["price"] == 0)
-    from collections import Counter
-    node_count = Counter(n for x in items for n in set(x.get("nodes") or []))
-    print("\n--- よく出てくる分類・キャンペーン名 ---")
-    for name, c in node_count.most_common(80):
-        print(f"  {c:>4} {name}")
+    pt = sum(1 for x in items if point_rate(x) >= POINT_RATE)
+    print(f"ポイント{POINT_RATE}%以上還元: {pt} 件")
     with_pages = sum(1 for x in items if x.get("pages"))
     print(f"ページ数が分かった本: {with_pages} / {len(items)}")
     print(f"\n=== 完了: {len(items)} 件（110円以下 {cheap} 件 / 無料 {free} 件） ===")
