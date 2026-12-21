@@ -12,7 +12,10 @@ import re
 import hashlib
 import shutil
 import sys
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
+
+import requests
 
 from campaign_list import in_campaign, load_campaigns
 
@@ -24,6 +27,28 @@ OUT_DIR = os.path.join(ROOT, "site")
 SITE_NAME = os.environ.get("SITE_NAME", "漫画の窓口（セール速報）")
 SITE_URL = os.environ.get("SITE_URL", "https://sale.sokogaiiblog.com").rstrip("/")
 STATIC_DIR = os.path.join(ROOT, "static")  # カード用の画像など、そのまま公開するファイル
+
+# 「新着」の判定用。前回のページと一緒に公開した seen.json（作品ごとの「初めて見た日時」）を読み込む。
+# 規約上、作品名などのデータは保存しないので、作品は元に戻せない記号（ハッシュ）に変えて覚える。
+SEEN_FILE = "seen.json"
+NEW_HOURS = 24  # 初めて見てからこの時間以内なら「NEW」
+JST = timezone(timedelta(hours=9))
+
+
+def seen_key(name, author):
+    salt = os.environ.get("SEEN_SALT", "")
+    return hashlib.sha256(f"{salt}|{name}|{author}".encode("utf-8")).hexdigest()[:16]
+
+
+def load_seen():
+    """前回公開した seen.json を取ってくる。取れなければ None"""
+    try:
+        r = requests.get(f"{SITE_URL}/{SEEN_FILE}", timeout=20)
+        if r.status_code == 200:
+            return r.json().get("seen", {})
+    except (requests.RequestException, ValueError):
+        pass
+    return None
 
 # ジャンル（Amazonの分類名と同じ名前）
 GENRES = ["少年マンガ", "青年マンガ", "少女マンガ", "女性マンガ"]
@@ -94,10 +119,21 @@ def main():
             "i": x.get("image"),
         })
 
+    prev = load_seen()
+    now = datetime.now(JST)
+    seen_out = {}
     series = []
-    for g in groups.values():
+    for key_, g in groups.items():
         vols = sorted(g["vols"], key=lambda v: (v["v"] is None, v["v"] or 0, v["t"]))
         prices = [v["p"] for v in vols]
+        h = seen_key(*key_)
+        if prev is None:
+            first = "2000-01-01T00:00"   # 初回は全部「前からあった」扱い（全部NEWにならないように）
+        else:
+            first = prev.get(h) or now.strftime("%Y-%m-%dT%H:%M")
+        if g["sale"]:
+            seen_out[h] = first
+        is_new = prev is not None and (now - datetime.fromisoformat(first).replace(tzinfo=JST)) < timedelta(hours=NEW_HOURS)
         nums = [v["v"] for v in vols if v["v"] is not None]
         series.append({
             "n": g["name"],
@@ -113,6 +149,8 @@ def main():
             "c": sorted(g["camp"]),
             "s": g["sale"],
             "g": sorted(g["genre"]),
+            "t": first,
+            "new": is_new,
             "vols": vols,
         })
     series.sort(key=lambda s: (-len(s["vols"]), s["min"]))
@@ -144,6 +182,10 @@ def main():
         f.write(page)
     if os.path.isdir(STATIC_DIR):
         shutil.copytree(STATIC_DIR, OUT_DIR, dirs_exist_ok=True)
+    with open(os.path.join(OUT_DIR, SEEN_FILE), "w", encoding="utf-8") as f:
+        json.dump({"updated": now.strftime("%Y-%m-%dT%H:%M"), "seen": seen_out}, f, separators=(",", ":"))
+    print(f"  新着: {sum(1 for x in series if x['new'] and x['s'])} シリーズ"
+          f"（前回の記録 {'あり' if prev is not None else 'なし（初回）'}）")
     total_vols = sum(len(s["vols"]) for s in series)
     print(f"ページを作成: {len(series)} シリーズ / {total_vols} 冊")
     for c in campaigns:

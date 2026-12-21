@@ -54,6 +54,7 @@
   .cover .noimg{padding:12px;font-weight:800;text-align:center;color:var(--sub);font-size:.9rem}
   .off{position:absolute;top:8px;left:8px;background:var(--accent);color:#fff;font-size:.72rem;padding:3px 8px;border-radius:8px;font-weight:800}
   .off.free{background:var(--free)}
+  .newb{position:absolute;bottom:8px;left:8px;background:var(--accent2);color:var(--ink);font-size:.66rem;padding:2px 7px;border-radius:8px;font-weight:800}
   .ptb{position:absolute;top:8px;right:8px;background:var(--pt);color:#fff;font-size:.66rem;padding:3px 7px;border-radius:8px;font-weight:700}
   .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
   .name{font-weight:800;font-size:.92rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -74,7 +75,8 @@
     main{grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 10px 16px}
     .card{border-radius:12px}
     .off{top:5px;left:5px;font-size:.6rem;padding:2px 5px;border-radius:6px}
-    .ptb{top:auto;bottom:5px;right:5px;font-size:.56rem;padding:2px 5px;border-radius:6px}
+    .newb{position:absolute;bottom:8px;left:8px;background:var(--accent2);color:var(--ink);font-size:.66rem;padding:2px 7px;border-radius:8px;font-weight:800}
+  .ptb{top:auto;bottom:5px;right:5px;font-size:.56rem;padding:2px 5px;border-radius:6px}
     .body{padding:7px 7px 8px;gap:2px}
     .name{font-size:.74rem}
     .au,.vol,.basis{font-size:.6rem}
@@ -138,6 +140,7 @@
 <div class="bar">
   <span id="count"></span>
   <select id="sort" aria-label="並び替え">
+    <option value="new">新着順</option>
     <option value="vols">対象の巻数が多い順</option>
     <option value="price">安い順</option>
     <option value="off">割引率が高い順</option>
@@ -209,7 +212,7 @@ function card(s) {
   const until = s.c.map(i => D.campaigns[i]).filter(c => c && c.end).slice(0, 1)
     .map(c => `<div><span class="until">〜${esc(c.end)} まとめ買い対象</span></div>`).join("");
   return `<article class="card">
-    <div class="cover">${cover}${badge}${pt}</div>
+    <div class="cover">${cover}${badge}${pt}${s.new ? '<span class="newb">NEW</span>' : ""}</div>
     <div class="body">
       <div class="name">${esc(s.n)}</div>
       <div class="au">${s.a.map(a => `<button type="button" data-au="${esc(a)}">${esc(a)}</button>`).join("・")}</div>
@@ -228,7 +231,8 @@ function render() {
   const q = document.getElementById("q").value.trim().toLowerCase();
   const sort = document.getElementById("sort").value;
   let list = D.series.filter(s => match(s) && (!q || (s.n + " " + s.a.join(" ")).toLowerCase().includes(q)));
-  if (sort === "price") list.sort((a, b) => a.min - b.min);
+  if (sort === "new") list.sort((a, b) => (b.t > a.t) - (b.t < a.t) || b.vols.length - a.vols.length || a.min - b.min);
+  else if (sort === "price") list.sort((a, b) => a.min - b.min);
   else if (sort === "off") list.sort((a, b) => b.off - a.off);
   else if (sort === "pt") list.sort((a, b) => b.ptr - a.ptr);
   else list.sort((a, b) => b.vols.length - a.vols.length || a.min - b.min);
@@ -372,6 +376,7 @@ document.getElementById("tabs").addEventListener("click", e => {
   document.getElementById("rate").style.display = filter === "pt" ? "flex" : "none";
   if (filter === "pt") document.getElementById("sort").value = "pt";
   if (filter === "bulk") document.getElementById("sort").value = "vols";
+  if (filter !== "pt" && filter !== "bulk" && document.getElementById("sort").value === "pt") document.getElementById("sort").value = "new";
   render();
 });
 document.getElementById("q").addEventListener("input", () => { shown = PAGE; render(); });
