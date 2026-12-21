@@ -18,7 +18,7 @@ DATA = os.path.join(ROOT, "data", "items.json")
 TEMPLATE = os.path.join(ROOT, "template.html")
 OUT_DIR = os.path.join(ROOT, "site")
 
-SITE_NAME = os.environ.get("SITE_NAME", "マンガセール速報")
+SITE_NAME = os.environ.get("SITE_NAME", "漫画の窓口（セール速報）")
 
 # 「セール」とみなす条件
 CHEAP_PRICE = 110      # この値段以下
