@@ -23,6 +23,12 @@
   nav::-webkit-scrollbar{display:none}
   nav button{flex:none;border:2px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:700;font-size:.85rem;padding:7px 14px;border-radius:99px;cursor:pointer}
   nav button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .camp{max-width:1000px;margin:0 auto;padding:6px 16px 0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;align-items:center}
+  .camp::-webkit-scrollbar{display:none}
+  .camp .lbl{flex:none;font-size:.72rem;font-weight:800;color:var(--sub)}
+  .camp button{flex:none;border:2px dashed var(--pt);background:#fff;color:var(--pt);font:inherit;font-weight:700;font-size:.78rem;padding:5px 12px;border-radius:99px;cursor:pointer}
+  .camp button.on{background:var(--pt);color:#fff;border-style:solid}
+  .camp small{font-weight:500;opacity:.85}
   .bar{max-width:1000px;margin:0 auto;padding:6px 16px;display:flex;justify-content:space-between;align-items:center;font-size:.8rem;color:var(--sub)}
   .bar select{font:inherit;font-size:.8rem;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:#fff}
   main{max-width:1000px;margin:0 auto;padding:4px 16px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}
@@ -83,6 +89,8 @@
   <button data-f="pt">ポイント還元</button>
 </nav>
 
+<div class="camp" id="camp" hidden><span class="lbl">開催中</span></div>
+
 <div class="bar">
   <span id="count"></span>
   <select id="sort" aria-label="並び替え">
@@ -104,12 +112,15 @@
 <script>
 const D = JSON.parse(document.getElementById("data").textContent);
 const PAGE = 60;
-let filter = "all", shown = PAGE;
+let filter = "all", camp = null, shown = PAGE;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const yen = n => n.toLocaleString("ja-JP") + "円";
 
 function match(s) {
+  if (camp === null && !s.s) return false;
+  if (camp !== null && !s.c.includes(camp)) return false;
+  if (camp !== null && filter === "all") return true;
   if (filter === "free") return s.min === 0;
   if (filter === "cheap") return s.min > 0 && s.min <= 110;
   if (filter === "off") return s.off >= 50;
@@ -168,6 +179,22 @@ function render() {
   const m = document.getElementById("more");
   if (m) m.onclick = () => { shown += PAGE; render(); };
 }
+
+(function setupCampaigns() {
+  const box = document.getElementById("camp");
+  const list = (D.campaigns || []).map((c, i) => ({...c, i})).filter(c => c.count > 0);
+  if (!list.length) return;
+  box.hidden = false;
+  box.insertAdjacentHTML("beforeend", list.map(c =>
+    `<button data-c="${c.i}">${esc(c.name)} <small>${c.end ? esc(c.end) + "まで" : ""}</small></button>`).join(""));
+  box.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const v = Number(b.dataset.c);
+    camp = camp === v ? null : v;
+    box.querySelectorAll("button").forEach(x => x.classList.toggle("on", Number(x.dataset.c) === camp));
+    shown = PAGE; render();
+  });
+})();
 
 document.getElementById("tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;

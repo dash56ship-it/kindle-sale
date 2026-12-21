@@ -10,10 +10,12 @@ import json
 import os
 import re
 import sys
+from datetime import date, datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data", "items.json")
 TEMPLATE = os.path.join(ROOT, "template.html")
+CAMPAIGNS = os.path.join(ROOT, "campaigns.txt")
 OUT_DIR = os.path.join(ROOT, "site")
 
 SITE_NAME = os.environ.get("SITE_NAME", "マンガセール速報")
@@ -45,6 +47,28 @@ def series_of(title):
     return (base or t), vol
 
 
+def load_campaigns():
+    """campaigns.txt から、今日やっているキャンペーンだけ読み込む"""
+    today = datetime.now(timezone(timedelta(hours=9))).date()
+    out = []
+    try:
+        with open(CAMPAIGNS, encoding="utf-8") as f:
+            for line in f:
+                if not line.strip() or line.startswith("#"):
+                    continue
+                parts = [p.strip() for p in line.split("|")]
+                if len(parts) < 2:
+                    continue
+                end = date.fromisoformat(parts[2]) if len(parts) > 2 and parts[2] else None
+                if end and end < today:
+                    continue
+                out.append({"name": parts[0], "key": parts[1],
+                            "end": f"{end.month}/{end.day}" if end else ""})
+    except FileNotFoundError:
+        pass
+    return out
+
+
 def is_sale(x):
     price, pct, pts = x["price"], x.get("saving_percent") or 0, x.get("points") or 0
     point_rate = (pts * 100 // price) if price else 0
@@ -58,13 +82,18 @@ def main():
     except FileNotFoundError:
         sys.exit("[エラー] data/items.json がありません（先に collect.py を動かしてね）")
 
+    campaigns = load_campaigns()
     groups = {}
     for x in data["items"]:
-        if not is_sale(x):
+        camp = [i for i, c in enumerate(campaigns) if any(c["key"] in n for n in (x.get("nodes") or []))]
+        if not is_sale(x) and not camp:
             continue
         name, vol = series_of(x["title"])
         key = (name, (x.get("authors") or [""])[0])
-        g = groups.setdefault(key, {"name": name, "authors": x.get("authors") or [], "vols": []})
+        g = groups.setdefault(key, {"name": name, "authors": x.get("authors") or [], "vols": [], "camp": set(),
+                                    "sale": False})
+        g["camp"].update(camp)
+        g["sale"] = g["sale"] or is_sale(x)
         g["vols"].append({
             "v": vol,
             "t": x["title"],
@@ -90,13 +119,17 @@ def main():
             "off": max((v["s"] or 0) for v in vols),
             "ptr": max(((v["pt"] * 100 // v["p"]) if v["p"] else 0) for v in vols),
             "range": [min(nums), max(nums)] if nums else None,
+            "c": sorted(g["camp"]),
+            "s": g["sale"],
             "vols": vols,
         })
     series.sort(key=lambda s: (-len(s["vols"]), s["min"]))
 
     with open(TEMPLATE, encoding="utf-8") as f:
         page = f.read()
-    payload = json.dumps({"updated": data["updated"], "series": series}, ensure_ascii=False, separators=(",", ":"))
+    for i, c in enumerate(campaigns):
+        c["count"] = sum(1 for s in series if i in s["c"])
+    payload = json.dumps({"updated": data["updated"], "campaigns": campaigns, "series": series}, ensure_ascii=False, separators=(",", ":"))
     payload = payload.replace("</", "<\\/")  # ページの中に安全に埋め込むため
     page = page.replace("__SITE_NAME__", html.escape(SITE_NAME))
     page = page.replace("__UPDATED__", html.escape(data["updated"]))
@@ -107,6 +140,8 @@ def main():
         f.write(page)
     total_vols = sum(len(s["vols"]) for s in series)
     print(f"ページを作成: {len(series)} シリーズ / {total_vols} 冊")
+    for c in campaigns:
+        print(f"  キャンペーン「{c['name']}」: {c['count']} シリーズ")
 
 
 if __name__ == "__main__":
