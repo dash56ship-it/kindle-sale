@@ -11,7 +11,7 @@ SEARCH = "https://creatorsapi.amazon/catalog/v1/searchItems"
 # 入力: 「キーワード 価格(円)」 例: アフタヌーンコミックス 44
 ARGS = os.environ.get("ASINS", "講談社コミックス 88").split()
 KWS, PRICE = ARGS[:-1], int(ARGS[-1]) * 100
-WORDS = ["セール", "円", "フェア", "キャンペーン", "祭", "読み納め", "冬"]
+WORDS = ["セール", "円", "フェア", "祭", "読み納め", "アフタヌーン", "44", "割引", "記念", "周年", "特価"]
 token = get_token(env("CREATORS_CLIENT_ID"), env("CREATORS_CLIENT_SECRET"), env("CREATORS_VERSION"))
 H = {"Authorization": f"Bearer {token}", "Content-Type": "application/json", "x-marketplace": MARKETPLACE}
 found = Counter()
@@ -31,7 +31,7 @@ for kw in KWS:
         for it in items:
             for n in (it.get("browseNodeInfo") or {}).get("browseNodes") or []:
                 name = n.get("displayName") or ""
-                if any(w in name for w in WORDS) or "講談社" in name:
+                if any(w in name for w in WORDS) and "まとめ買い" not in name:
                     found[name] += 1
                     ids[name] = n.get("id")
                     samples.setdefault(name, ((it.get("itemInfo") or {}).get("title") or {}).get("displayValue"))
