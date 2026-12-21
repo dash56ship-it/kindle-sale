@@ -111,9 +111,9 @@
 <p class="notice">表示している価格は __UPDATED__ 時点のものです。価格と在庫は表示日時時点のもので、変わることがあります。購入前に必ずAmazonで価格をご確認ください。</p>
 
 <div class="share"><span class="lbl">シェア</span>
-  <a class="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__SITE_URL__/" target="_blank" rel="noopener">X</a>
-  <a class="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__SITE_URL__/" target="_blank" rel="noopener">Bluesky</a>
-  <a class="line" href="https://social-plugins.line.me/lineit/share?url=__SITE_URL__/" target="_blank" rel="noopener">LINE</a>
+  <a class="x" data-share="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__SITE_URL__/" target="_blank" rel="noopener">X</a>
+  <a class="bs" data-share="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__SITE_URL__/" target="_blank" rel="noopener">Bluesky</a>
+  <a class="line" data-share="line" href="https://social-plugins.line.me/lineit/share?url=__SITE_URL__/" target="_blank" rel="noopener">LINE</a>
   <button class="cp" type="button">URLをコピー</button>
 </div>
 
@@ -148,9 +148,9 @@
 <main id="list"></main>
 
 <div class="share bottom"><span class="lbl">シェア</span>
-  <a class="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__SITE_URL__/" target="_blank" rel="noopener">X</a>
-  <a class="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__SITE_URL__/" target="_blank" rel="noopener">Bluesky</a>
-  <a class="line" href="https://social-plugins.line.me/lineit/share?url=__SITE_URL__/" target="_blank" rel="noopener">LINE</a>
+  <a class="x" data-share="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__SITE_URL__/" target="_blank" rel="noopener">X</a>
+  <a class="bs" data-share="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__SITE_URL__/" target="_blank" rel="noopener">Bluesky</a>
+  <a class="line" data-share="line" href="https://social-plugins.line.me/lineit/share?url=__SITE_URL__/" target="_blank" rel="noopener">LINE</a>
   <button class="cp" type="button">URLをコピー</button>
 </div>
 
@@ -239,6 +239,79 @@ function render() {
     (list.length > shown ? `<div class="more"><button id="more">もっと見る（残り${list.length - shown}作品）</button></div>` : "");
   const m = document.getElementById("more");
   if (m) m.onclick = () => { shown += PAGE; render(); };
+  updateShare(list.length);
+}
+
+/* ---- 選んでいる状態をURLに入れて、そのまま共有できるようにする ---- */
+const TAB_TEXT = {
+  free: "無料で読めるKindleマンガまとめ",
+  cheap: "110円以下のKindleマンガセールまとめ",
+  off: "50%OFF以上のKindleマンガセールまとめ",
+  bulk: "まとめ買いがお得なKindleマンガセール",
+};
+
+function stateQuery() {
+  const p = new URLSearchParams();
+  if (filter !== "all") p.set("tab", filter);
+  if (filter === "pt" && rate !== 20) p.set("rate", rate);
+  if (camp !== null) p.set("c", D.campaigns[camp].id);
+  if (genre !== null) p.set("g", D.genres[genre].name);
+  const q = document.getElementById("q").value.trim();
+  if (q) p.set("q", q);
+  return p.toString();
+}
+
+function shareText(count) {
+  const g = genre !== null ? `【${D.genres[genre].name}マンガ】` : "";
+  let t;
+  if (camp !== null) {
+    const c = D.campaigns[camp];
+    t = `${c.name}開催中！${c.end ? c.end + "まで、" : ""}対象${count}作品`;
+  } else if (filter === "pt") {
+    t = `ポイント${rate}%以上還元のKindleマンガまとめ（${count}作品）`;
+  } else if (TAB_TEXT[filter]) {
+    t = `${TAB_TEXT[filter]}（${count}作品）`;
+  } else {
+    t = `Kindleマンガのセール・無料・ポイント還元まとめ（${count}作品）`;
+  }
+  const q = document.getElementById("q").value.trim();
+  if (q) t = `「${q}」の${t}`;
+  return `${g}${t}｜${D.site}`;
+}
+
+function updateShare(count) {
+  const qs = stateQuery();
+  try { history.replaceState(null, "", qs ? "?" + qs : location.pathname); } catch (e) {}
+  const url = D.url + "/" + (qs ? "?" + qs : "");
+  const text = shareText(count);
+  const enc = encodeURIComponent;
+  document.querySelectorAll('[data-share="x"]').forEach(a => a.href = `https://x.com/intent/post?text=${enc(text)}&url=${enc(url)}`);
+  document.querySelectorAll('[data-share="bs"]').forEach(a => a.href = `https://bsky.app/intent/compose?text=${enc(text + " " + url)}`);
+  document.querySelectorAll('[data-share="line"]').forEach(a => a.href = `https://social-plugins.line.me/lineit/share?url=${enc(url)}`);
+  window.__shareUrl = url;
+}
+
+function syncUI() {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x.dataset.f === filter));
+  document.getElementById("rate").style.display = filter === "pt" ? "flex" : "none";
+  document.querySelectorAll("#rate button").forEach(x => x.classList.toggle("on", Number(x.dataset.r) === rate));
+  document.querySelectorAll("#genre button").forEach(x => x.classList.toggle("on", Number(x.dataset.g) === genre));
+  document.querySelectorAll("#camp button").forEach(x => x.classList.toggle("on", Number(x.dataset.c) === camp));
+}
+
+function readQuery() {
+  const p = new URLSearchParams(location.search);
+  const tab = p.get("tab");
+  if (tab && document.querySelector(`#tabs button[data-f="${CSS.escape(tab)}"]`)) filter = tab;
+  const r = Number(p.get("rate"));
+  if ([20, 30, 50, 70].includes(r)) rate = r;
+  const c = p.get("c");
+  if (c) { const i = (D.campaigns || []).findIndex(x => x.id === c && x.count > 0); if (i >= 0) camp = i; }
+  const g = p.get("g");
+  if (g) { const i = (D.genres || []).findIndex(x => x.name === g); if (i >= 0) genre = i; }
+  if (p.get("q")) document.getElementById("q").value = p.get("q");
+  if (filter === "pt") document.getElementById("sort").value = "pt";
+  if (filter === "bulk") document.getElementById("sort").value = "vols";
 }
 
 document.getElementById("list").addEventListener("click", e => {
@@ -256,7 +329,7 @@ document.getElementById("rate").addEventListener("click", e => {
 });
 
 document.querySelectorAll(".share .cp").forEach(b => b.addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(location.origin + location.pathname); b.textContent = "コピーしました"; }
+  try { await navigator.clipboard.writeText(window.__shareUrl || location.href); b.textContent = "コピーしました"; }
   catch (err) { b.textContent = "コピーできませんでした"; }
   setTimeout(() => { b.textContent = "URLをコピー"; }, 2000);
 }));
@@ -303,6 +376,8 @@ document.getElementById("tabs").addEventListener("click", e => {
 });
 document.getElementById("q").addEventListener("input", () => { shown = PAGE; render(); });
 document.getElementById("sort").addEventListener("change", () => { shown = PAGE; render(); });
+readQuery();
+syncUI();
 render();
 </script>
 </body>

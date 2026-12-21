@@ -9,6 +9,7 @@ import html
 import json
 import os
 import re
+import hashlib
 import shutil
 import sys
 from urllib.parse import quote
@@ -120,11 +121,13 @@ def main():
         page = f.read()
     for i, c in enumerate(campaigns):
         c["count"] = sum(1 for s in series if i in s["c"])
+        c["id"] = hashlib.md5(c["name"].encode("utf-8")).hexdigest()[:6]  # 共有URL用の短い名前
         for k in ("node", "label", "price", "key"):
             c.pop(k, None)
     genres = [{"name": n.replace("マンガ", ""), "count": sum(1 for s in series if s["s"] and i in s["g"])}
               for i, n in enumerate(GENRES)]
-    payload = json.dumps({"updated": data["updated"], "campaigns": campaigns, "genres": genres,
+    payload = json.dumps({"updated": data["updated"], "site": SITE_NAME, "url": SITE_URL,
+                          "campaigns": campaigns, "genres": genres,
                           "bulk": BULK_VOLS, "series": series}, ensure_ascii=False, separators=(",", ":"))
     payload = payload.replace("</", "<\\/")  # ページの中に安全に埋め込むため
     desc = (f"Kindleマンガのセール・無料・ポイント還元を1日2回自動でまとめています。"
