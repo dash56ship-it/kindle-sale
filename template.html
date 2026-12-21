@@ -79,10 +79,23 @@
     .name{font-size:.74rem}
     .au,.vol,.basis{font-size:.6rem}
     .price b{font-size:.9rem}
+    .total{font-size:.58rem}
+    .until{font-size:.55rem;padding:1px 4px}
+    .share a,.share button{font-size:.68rem;padding:4px 10px}
     .btn{font-size:.7rem;padding:6px 2px;border-radius:8px}
     details{font-size:.66rem}
     details li a{padding:4px 0}
   }
+  .share{max-width:1000px;margin:0 auto;padding:8px 16px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .share .lbl{font-size:.72rem;font-weight:800;color:var(--sub);margin-right:2px}
+  .share a,.share button{font:inherit;font-size:.74rem;font-weight:700;text-decoration:none;color:#fff;border:none;border-radius:99px;padding:5px 12px;cursor:pointer}
+  .share .x{background:#000}.share .bs{background:#1185fe}.share .line{background:#06c755}.share .cp{background:var(--sub)}
+  .share.bottom{padding:12px 16px 4px;justify-content:center}
+  .au button{all:unset;cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+  .total{font-size:.7rem;color:var(--ink);font-weight:700}
+  .total span{color:var(--sub);font-weight:500}
+  .until{display:inline-block;font-size:.62rem;font-weight:700;color:var(--pt);background:#eaf1fd;border-radius:6px;padding:1px 6px;margin-top:2px}
+  #rate{display:none}
   footer{max-width:1000px;margin:0 auto;padding:8px 16px 32px;font-size:.72rem;color:var(--sub);text-align:center;line-height:1.8}
 </style>
 </head>
@@ -97,6 +110,13 @@
 
 <p class="notice">表示している価格は __UPDATED__ 時点のものです。価格と在庫は表示日時時点のもので、変わることがあります。購入前に必ずAmazonで価格をご確認ください。</p>
 
+<div class="share"><span class="lbl">シェア</span>
+  <a class="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__SITE_URL__/" target="_blank" rel="noopener">X</a>
+  <a class="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__SITE_URL__/" target="_blank" rel="noopener">Bluesky</a>
+  <a class="line" href="https://social-plugins.line.me/lineit/share?url=__SITE_URL__/" target="_blank" rel="noopener">LINE</a>
+  <button class="cp" type="button">URLをコピー</button>
+</div>
+
 <nav id="tabs">
   <button data-f="all" class="on">全セール</button>
   <button data-f="free">無料</button>
@@ -105,6 +125,11 @@
   <button data-f="pt">ポイント還元</button>
   <button data-f="bulk">まとめ買い向き</button>
 </nav>
+
+<div class="chips" id="rate"><span class="lbl">還元率</span>
+  <button data-r="20" class="on">20%以上</button><button data-r="30">30%以上</button>
+  <button data-r="50">50%以上</button><button data-r="70">70%以上</button>
+</div>
 
 <div class="chips" id="genre" hidden><span class="lbl">ジャンル</span></div>
 
@@ -122,6 +147,13 @@
 
 <main id="list"></main>
 
+<div class="share bottom"><span class="lbl">シェア</span>
+  <a class="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__SITE_URL__/" target="_blank" rel="noopener">X</a>
+  <a class="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__SITE_URL__/" target="_blank" rel="noopener">Bluesky</a>
+  <a class="line" href="https://social-plugins.line.me/lineit/share?url=__SITE_URL__/" target="_blank" rel="noopener">LINE</a>
+  <button class="cp" type="button">URLをコピー</button>
+</div>
+
 <footer>
   Amazonのアソシエイトとして、当サイトは適格販売により収入を得ています。当サイトの商品リンクにはアフィリエイト広告が含まれます。<br>
   当サイトはAmazonの公式サイトではありません。掲載情報はAmazonのCreators APIから1日2回自動で取得しています。<br>
@@ -132,7 +164,7 @@
 <script>
 const D = JSON.parse(document.getElementById("data").textContent);
 const PAGE = 60;
-let filter = "all", camp = null, genre = null, shown = PAGE;
+let filter = "all", camp = null, genre = null, rate = 20, shown = PAGE;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const yen = n => n.toLocaleString("ja-JP") + "円";
@@ -145,7 +177,7 @@ function match(s) {
   if (filter === "free") return s.min === 0;
   if (filter === "cheap") return s.min > 0 && s.min <= 110;
   if (filter === "off") return s.off >= 50;
-  if (filter === "pt") return s.ptr >= 20;
+  if (filter === "pt") return s.ptr >= rate;
   if (filter === "bulk") return s.vols.length >= D.bulk;
   return true;
 }
@@ -171,15 +203,21 @@ function card(s) {
   const list = s.vols.length > 1 ? `<details><summary>巻ごとに見る</summary><ul>${
     s.vols.map(v => `<li><a href="${esc(v.u)}" target="_blank" rel="nofollow sponsored noopener"><span>${esc(v.v != null ? v.v + "巻" : v.t)}</span><span>${v.p === 0 ? "無料" : yen(v.p)}</span></a></li>`).join("")
   }</ul></details>` : "";
-  const basis = first.o && first.o > first.p ? `<div class="basis">紙の本 ${yen(first.o)}</div>` : "";
+  const basis = first.o && first.o > first.p && s.vols.length === 1 ? `<div class="basis">紙の本 ${yen(first.o)}</div>` : "";
+  const total = s.vols.length > 1 && s.sum > 0
+    ? `<div class="total">${s.vols.length}冊で合計 ${yen(s.sum)}${s.osum && s.osum > s.sum ? `<br><span>紙の本なら ${yen(s.osum)}</span>` : ""}</div>` : "";
+  const until = s.c.map(i => D.campaigns[i]).filter(c => c && c.end).slice(0, 1)
+    .map(c => `<div><span class="until">〜${esc(c.end)} まとめ買い対象</span></div>`).join("");
   return `<article class="card">
     <div class="cover">${cover}${badge}${pt}</div>
     <div class="body">
       <div class="name">${esc(s.n)}</div>
-      <div class="au">${esc(s.a.join("・"))}</div>
+      <div class="au">${s.a.map(a => `<button type="button" data-au="${esc(a)}">${esc(a)}</button>`).join("・")}</div>
       <div class="vol">${esc(volText(s))}</div>
       <div class="price"><b>${priceText(s)}</b></div>
       ${basis}
+      ${total}
+      ${until}
       ${list}
       <a class="btn" href="${esc(first.u)}" target="_blank" rel="nofollow sponsored noopener">Amazonで見る</a>
     </div>
@@ -202,6 +240,26 @@ function render() {
   const m = document.getElementById("more");
   if (m) m.onclick = () => { shown += PAGE; render(); };
 }
+
+document.getElementById("list").addEventListener("click", e => {
+  const b = e.target.closest("button[data-au]"); if (!b) return;
+  document.getElementById("q").value = b.dataset.au;
+  shown = PAGE; render();
+  window.scrollTo({top: 0, behavior: "smooth"});
+});
+
+document.getElementById("rate").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  rate = Number(b.dataset.r);
+  document.querySelectorAll("#rate button").forEach(x => x.classList.toggle("on", x === b));
+  shown = PAGE; render();
+});
+
+document.querySelectorAll(".share .cp").forEach(b => b.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(location.origin + location.pathname); b.textContent = "コピーしました"; }
+  catch (err) { b.textContent = "コピーできませんでした"; }
+  setTimeout(() => { b.textContent = "URLをコピー"; }, 2000);
+}));
 
 (function setupGenres() {
   const box = document.getElementById("genre");
@@ -238,6 +296,7 @@ document.getElementById("tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
   filter = b.dataset.f; shown = PAGE;
+  document.getElementById("rate").style.display = filter === "pt" ? "flex" : "none";
   if (filter === "pt") document.getElementById("sort").value = "pt";
   if (filter === "bulk") document.getElementById("sort").value = "vols";
   render();

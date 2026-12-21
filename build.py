@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import sys
+from urllib.parse import quote
 
 from campaign_list import load_campaigns
 
@@ -106,6 +107,8 @@ def main():
             "off": max((v["s"] or 0) for v in vols),
             "ptr": max(((v["pt"] * 100 // v["p"]) if v["p"] else 0) for v in vols),
             "range": [min(nums), max(nums)] if nums else None,
+            "sum": sum(prices),
+            "osum": sum(v["o"] for v in vols) if all(v["o"] for v in vols) else None,
             "c": sorted(g["camp"]),
             "s": g["sale"],
             "g": sorted(g["genre"]),
@@ -128,6 +131,7 @@ def main():
     page = page.replace("__SITE_NAME__", html.escape(SITE_NAME))
     page = page.replace("__SITE_URL__", html.escape(SITE_URL))
     page = page.replace("__DESCRIPTION__", html.escape(desc))
+    page = page.replace("__SHARE_TEXT__", quote(f"Kindleマンガのセール・無料・ポイント還元まとめ｜{SITE_NAME}"))
     page = page.replace("__UPDATED__", html.escape(data["updated"]))
     page = page.replace("__DATA__", payload)
 
