@@ -23,6 +23,11 @@ SITE_NAME = os.environ.get("SITE_NAME", "漫画の窓口（セール速報）")
 SITE_URL = os.environ.get("SITE_URL", "https://sale.sokogaiiblog.com").rstrip("/")
 STATIC_DIR = os.path.join(ROOT, "static")  # カード用の画像など、そのまま公開するファイル
 
+# ジャンル（Amazonの分類名と同じ名前）
+GENRES = ["少年マンガ", "青年マンガ", "少女マンガ", "女性マンガ"]
+# 「まとめ買い向き」とみなす冊数
+BULK_VOLS = 10
+
 # 「セール」とみなす条件
 CHEAP_PRICE = 110      # この値段以下
 BIG_DISCOUNT = 50      # 紙の本より何%以上安い
@@ -72,8 +77,9 @@ def main():
         name, vol = series_of(x["title"])
         key = (name, (x.get("authors") or [""])[0])
         g = groups.setdefault(key, {"name": name, "authors": x.get("authors") or [], "vols": [], "camp": set(),
-                                    "sale": False})
+                                    "sale": False, "genre": set()})
         g["camp"].update(camp)
+        g["genre"].update(i for i, name in enumerate(GENRES) if name in (x.get("nodes") or []))
         g["sale"] = g["sale"] or is_sale(x)
         g["vols"].append({
             "v": vol,
@@ -102,6 +108,7 @@ def main():
             "range": [min(nums), max(nums)] if nums else None,
             "c": sorted(g["camp"]),
             "s": g["sale"],
+            "g": sorted(g["genre"]),
             "vols": vols,
         })
     series.sort(key=lambda s: (-len(s["vols"]), s["min"]))
@@ -111,7 +118,10 @@ def main():
     for i, c in enumerate(campaigns):
         c["count"] = sum(1 for s in series if i in s["c"])
         c.pop("node", None)
-    payload = json.dumps({"updated": data["updated"], "campaigns": campaigns, "series": series}, ensure_ascii=False, separators=(",", ":"))
+    genres = [{"name": n.replace("マンガ", ""), "count": sum(1 for s in series if s["s"] and i in s["g"])}
+              for i, n in enumerate(GENRES)]
+    payload = json.dumps({"updated": data["updated"], "campaigns": campaigns, "genres": genres,
+                          "bulk": BULK_VOLS, "series": series}, ensure_ascii=False, separators=(",", ":"))
     payload = payload.replace("</", "<\\/")  # ページの中に安全に埋め込むため
     desc = (f"Kindleマンガのセール・無料・ポイント還元を1日2回自動でまとめています。"
             f"今セール中の作品は{sum(1 for x in series if x['s'])}作品（{data['updated']}時点）。")
@@ -130,6 +140,8 @@ def main():
     print(f"ページを作成: {len(series)} シリーズ / {total_vols} 冊")
     for c in campaigns:
         print(f"  キャンペーン「{c['name']}」: {c['count']} シリーズ")
+    print("  ジャンル: " + " / ".join(f"{g['name']} {g['count']}" for g in genres))
+    print(f"  まとめ買い向き（{BULK_VOLS}冊以上）: {sum(1 for x in series if x['s'] and len(x['vols']) >= BULK_VOLS)} シリーズ")
 
 
 if __name__ == "__main__":
