@@ -26,24 +26,30 @@ SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
 JST = timezone(timedelta(hours=9))
 # 拾い方のパターン（主なマンガのレーベル名）。増やすほど拾える作品が増える
 QUERIES = [
-    "ジャンプコミックスDIGITAL",
-    "ヤングジャンプコミックスDIGITAL",
-    "マーガレットコミックスDIGITAL",
-    "週刊少年マガジンコミックス",
-    "講談社コミックス",
-    "ヤンマガKCスペシャル",
-    "モーニングコミックス",
-    "少年サンデーコミックス",
-    "ビッグコミックス",
-    "フラワーコミックス",
-    "角川コミックス・エース",
-    "MFコミックス",
-    "ガンガンコミックス",
-    "ヤングアニマルコミックス",
-    "バンチコミックス",
-    "秋田書店",
-    "コミック",
-    "マンガ",
+    # 集英社
+    "ジャンプコミックスDIGITAL", "ヤングジャンプコミックスDIGITAL", "マーガレットコミックスDIGITAL",
+    "りぼんマスコットコミックスDIGITAL", "クイーンズコミックスDIGITAL",
+    # 講談社
+    "週刊少年マガジンコミックス", "講談社コミックス", "マガジンポケットコミックス", "アフタヌーンコミックス",
+    "モーニングコミックス", "ヤンマガKCスペシャル", "デザートコミックス", "BE・LOVEコミックス",
+    # 小学館
+    "少年サンデーコミックス", "ビッグコミックス", "フラワーコミックス", "裏少年サンデーコミックス",
+    "ちゃおコミックス",
+    # KADOKAWA
+    "角川コミックス・エース", "MFコミックス", "ドラゴンコミックスエイジ", "電撃コミックスNEXT",
+    "カドカワBOOKS", "コミックライド",
+    # スクウェア・エニックス
+    "ガンガンコミックス", "ガンガンコミックスJOKER", "ガンガンコミックスUP!",
+    # 白泉社
+    "ヤングアニマルコミックス", "花とゆめコミックス", "ジェッツコミックス",
+    # 秋田書店
+    "秋田書店", "少年チャンピオン・コミックス", "ヤングチャンピオン・コミックス",
+    # その他の出版社
+    "バンチコミックス", "ゼノンコミックス", "アクションコミックス", "バンブーコミックス",
+    "まんがタイムKRコミックス", "ヤングキングコミックス", "ニチブンコミックス", "マッグガーデン",
+    "一迅社", "アース・スターコミックス", "ガルドコミックス", "コロナ・コミックス", "ブレイドコミックス",
+    # 広く拾う
+    "コミック", "マンガ",
 ]
 MAX_PRICE = int(os.environ.get("MAX_PRICE", "330"))  # 値下げセールは、この値段（円）以下を集める
 POINT_RATE = int(os.environ.get("POINT_RATE", "20"))  # ポイント還元セールは、何%以上の還元を集める
@@ -57,6 +63,9 @@ PASSES = [
     ("Featured", None, 1, 3, "cheap"),
     ("Featured", (MAX_PRICE + 1) * YEN, None, 10, "point"),
 ]
+# 1回の更新でAPIを使う回数の上限（使いすぎて断られないためのブレーキ）
+MAX_CALLS = int(os.environ.get("MAX_CALLS", "1500"))
+calls = 0
 # キャンペーンの分類で探すときのキーワード
 CAMPAIGN_QUERIES = ["コミック", "マンガ", "ジャンプコミックスDIGITAL", "講談社コミックス",
                     "ヤングジャンプコミックスDIGITAL", "角川コミックス・エース"]
@@ -86,6 +95,10 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
 
 def search(token, partner_tag, keywords, page, sort, min_price=None, max_price=None, node=None):
+    global calls
+    if calls >= MAX_CALLS:
+        return None
+    calls += 1
     body = {
         "keywords": keywords,
         "searchIndex": "KindleStore",
@@ -221,15 +234,20 @@ def main():
                     new += 1
         return new
 
-    for q in QUERIES:
-        new = sum(run(q, sort, pages, kind, lo, hi) for sort, lo, hi, pages, kind in PASSES)
-        print(f"「{q}」: 新しく {new} 件（合計 {len(found)} 件）")
-
+    # 先にキャンペーン（期間限定なので優先）、そのあとレーベルごとに探す
     for c in load_campaigns():
         if not c["node"]:
             continue
         new = sum(run(q, "Featured", 10, "campaign", node=c["node"]) for q in CAMPAIGN_QUERIES)
         print(f"キャンペーン「{c['name']}」: 新しく {new} 件（合計 {len(found)} 件）")
+
+    for q in QUERIES:
+        if calls >= MAX_CALLS:
+            print(f"APIを使う回数が上限（{MAX_CALLS}回）に達したので、ここで終了")
+            break
+        new = sum(run(q, sort, pages, kind, lo, hi) for sort, lo, hi, pages, kind in PASSES)
+        print(f"「{q}」: 新しく {new} 件（合計 {len(found)} 件）")
+    print(f"APIを使った回数: {calls} 回")
 
     if not found:
         sys.exit("[エラー] 1件も取れませんでした")
