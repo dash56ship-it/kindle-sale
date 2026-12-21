@@ -21,8 +21,20 @@ def load_campaigns():
                 end = date.fromisoformat(end_s) if end_s else None
                 if end and end < today:
                     continue
-                out.append({"name": name, "key": key, "node": node,
+                # 「レーベル名@値段」と書くと、分類ではなく「タイトルにレーベル名を含み、その値段の本」で見分ける
+                label, price = None, None
+                if "@" in key:
+                    label, p = key.rsplit("@", 1)
+                    price = int(p)
+                out.append({"name": name, "key": key, "node": node, "label": label, "price": price,
                             "end": f"{end.month}/{end.day}" if end else ""})
     except FileNotFoundError:
         pass
     return out
+
+
+def in_campaign(c, item):
+    """その本がキャンペーンの対象か"""
+    if c.get("label"):
+        return c["label"] in item.get("title", "") and item.get("price") == c["price"]
+    return any(c["key"] in n for n in (item.get("nodes") or []))

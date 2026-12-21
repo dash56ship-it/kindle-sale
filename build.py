@@ -13,7 +13,7 @@ import shutil
 import sys
 from urllib.parse import quote
 
-from campaign_list import load_campaigns
+from campaign_list import in_campaign, load_campaigns
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data", "items.json")
@@ -72,7 +72,7 @@ def main():
     campaigns = load_campaigns()
     groups = {}
     for x in data["items"]:
-        camp = [i for i, c in enumerate(campaigns) if any(c["key"] in n for n in (x.get("nodes") or []))]
+        camp = [i for i, c in enumerate(campaigns) if in_campaign(c, x)]
         if not is_sale(x) and not camp:
             continue
         name, vol = series_of(x["title"])
@@ -120,7 +120,8 @@ def main():
         page = f.read()
     for i, c in enumerate(campaigns):
         c["count"] = sum(1 for s in series if i in s["c"])
-        c.pop("node", None)
+        for k in ("node", "label", "price", "key"):
+            c.pop(k, None)
     genres = [{"name": n.replace("マンガ", ""), "count": sum(1 for s in series if s["s"] and i in s["g"])}
               for i, n in enumerate(GENRES)]
     payload = json.dumps({"updated": data["updated"], "campaigns": campaigns, "genres": genres,

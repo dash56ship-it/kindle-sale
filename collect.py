@@ -236,9 +236,12 @@ def main():
 
     # 先にキャンペーン（期間限定なので優先）、そのあとレーベルごとに探す
     for c in load_campaigns():
-        if not c["node"]:
+        if c["label"]:
+            new = run(c["label"], "Featured", 10, "campaign", lo=c["price"] * YEN, hi=c["price"] * YEN)
+        elif c["node"]:
+            new = sum(run(q, "Featured", 10, "campaign", node=c["node"]) for q in CAMPAIGN_QUERIES)
+        else:
             continue
-        new = sum(run(q, "Featured", 10, "campaign", node=c["node"]) for q in CAMPAIGN_QUERIES)
         print(f"キャンペーン「{c['name']}」: 新しく {new} 件（合計 {len(found)} 件）")
 
     for q in QUERIES:
