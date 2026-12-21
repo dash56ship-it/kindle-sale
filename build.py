@@ -9,6 +9,7 @@ import html
 import json
 import os
 import re
+import shutil
 import sys
 
 from campaign_list import load_campaigns
@@ -19,6 +20,8 @@ TEMPLATE = os.path.join(ROOT, "template.html")
 OUT_DIR = os.path.join(ROOT, "site")
 
 SITE_NAME = os.environ.get("SITE_NAME", "漫画の窓口（セール速報）")
+SITE_URL = os.environ.get("SITE_URL", "https://sale.sokogaiiblog.com").rstrip("/")
+STATIC_DIR = os.path.join(ROOT, "static")  # カード用の画像など、そのまま公開するファイル
 
 # 「セール」とみなす条件
 CHEAP_PRICE = 110      # この値段以下
@@ -110,13 +113,19 @@ def main():
         c.pop("node", None)
     payload = json.dumps({"updated": data["updated"], "campaigns": campaigns, "series": series}, ensure_ascii=False, separators=(",", ":"))
     payload = payload.replace("</", "<\\/")  # ページの中に安全に埋め込むため
+    desc = (f"Kindleマンガのセール・無料・ポイント還元を1日2回自動でまとめています。"
+            f"今セール中の作品は{sum(1 for x in series if x['s'])}作品（{data['updated']}時点）。")
     page = page.replace("__SITE_NAME__", html.escape(SITE_NAME))
+    page = page.replace("__SITE_URL__", html.escape(SITE_URL))
+    page = page.replace("__DESCRIPTION__", html.escape(desc))
     page = page.replace("__UPDATED__", html.escape(data["updated"]))
     page = page.replace("__DATA__", payload)
 
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
         f.write(page)
+    if os.path.isdir(STATIC_DIR):
+        shutil.copytree(STATIC_DIR, OUT_DIR, dirs_exist_ok=True)
     total_vols = sum(len(s["vols"]) for s in series)
     print(f"ページを作成: {len(series)} シリーズ / {total_vols} 冊")
     for c in campaigns:
