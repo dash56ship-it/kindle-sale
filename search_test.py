@@ -14,6 +14,8 @@ SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
 
 RESOURCES = [
     "itemInfo.title",
+    "itemInfo.contentInfo",
+    "itemInfo.byLineInfo",
     "itemInfo.classifications",
     "offersV2.listings.price",
     "offersV2.listings.dealDetails",
@@ -35,6 +37,7 @@ def main():
         "keywords": keywords,
         "searchIndex": "KindleStore",
         "itemCount": 10,
+        "maxPrice": 33000,
         "marketplace": MARKETPLACE,
         "partnerTag": env("PARTNER_TAG"),
         "resources": RESOURCES,
@@ -48,7 +51,9 @@ def main():
     print(f"\n=== 結果まとめ（{len(items)}件） ===")
     for it in items:
         title = (((it.get("itemInfo") or {}).get("title") or {}).get("displayValue")) or "(タイトル不明)"
-        print(f"\n■ {title}  [{it.get('asin')}]")
+        info = it.get("itemInfo") or {}
+        pages = ((info.get("contentInfo") or {}).get("pagesCount") or {}).get("displayValue")
+        print(f"\n■ {title}  [{it.get('asin')}] ページ数:{pages}")
         listings = ((it.get("offersV2") or {}).get("listings")) or []
         if not listings:
             print("  価格: なし")
