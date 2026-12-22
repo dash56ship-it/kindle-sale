@@ -24,47 +24,52 @@ from test_one_book import MARKETPLACE, env, get_token
 
 SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
 JST = timezone(timedelta(hours=9))
-# 拾い方のパターン（主なマンガのレーベル名）。増やすほど拾える作品が増える
-QUERIES = [
-    # 集英社
-    "ジャンプコミックスDIGITAL", "ヤングジャンプコミックスDIGITAL", "マーガレットコミックスDIGITAL",
-    "りぼんマスコットコミックスDIGITAL", "クイーンズコミックスDIGITAL",
-    # 講談社
-    "週刊少年マガジンコミックス", "講談社コミックス", "マガジンポケットコミックス", "アフタヌーンコミックス",
-    "モーニングコミックス", "デザートコミックス", "BE・LOVEコミックス",
-    # 小学館
-    "少年サンデーコミックス", "ビッグコミックス", "フラワーコミックス", "裏少年サンデーコミックス",
-    "ちゃおコミックス",
-    # KADOKAWA
-    "角川コミックス・エース", "MFコミックス", "ドラゴンコミックスエイジ", "電撃コミックスNEXT",
-    "コミックライド",
-    # スクウェア・エニックス
-    "ガンガンコミックス", "ガンガンコミックスUP!",
-    # 白泉社
-    "ヤングアニマルコミックス", "花とゆめコミックス", "ジェッツコミックス",
-    # 秋田書店
-    "秋田書店", "少年チャンピオン・コミックス", "ヤングチャンピオン・コミックス",
-    # その他の出版社
-    "バンチコミックス", "ゼノンコミックス", "アクションコミックス", "バンブーコミックス",
-    "ヤングキングコミックス", "マッグガーデン",
+# ジャンルの分類ID（同じキーワードでも、ジャンルで分けると別の100冊が返ってくる）
+SHONEN, SEINEN, SHOJO, JOSEI = "2430812051", "2430869051", "2430765051", "2430737051"
+
+# 大きいレーベル: セール中の本が多くて100冊の枠に収まらないので、値段・並び順で細かく分けて探す
+#   (キーワード, ジャンルの分類ID or None)
+BIG_QUERIES = [
+    ("ジャンプコミックスDIGITAL", SHONEN), ("ヤングジャンプコミックスDIGITAL", SEINEN),
+    ("マーガレットコミックスDIGITAL", None),
+    ("週刊少年マガジンコミックス", None), ("講談社コミックス", SHONEN), ("講談社コミックス", JOSEI),
+    ("アフタヌーンコミックス", None), ("モーニングコミックス", None), ("マガジンポケットコミックス", None),
+    ("少年サンデーコミックス", None), ("ビッグコミックス", None), ("フラワーコミックス", None),
+    ("角川コミックス・エース", None), ("MFコミックス", None), ("ガンガンコミックス", None),
+    ("ヤングアニマルコミックス", None), ("花とゆめコミックス", None), ("少年チャンピオン・コミックス", None),
+    ("アクションコミックス", None),
+]
+# 小さいレーベル: ざっくり探せば足りる
+SMALL_QUERIES = [
+    "りぼんマスコットコミックスDIGITAL", "クイーンズコミックスDIGITAL", "デザートコミックス", "BE・LOVEコミックス",
+    "裏少年サンデーコミックス", "ちゃおコミックス", "ドラゴンコミックスエイジ", "電撃コミックスNEXT",
+    "コミックライド", "ガンガンコミックスUP!", "ジェッツコミックス", "秋田書店", "ヤングチャンピオン・コミックス",
+    "バンチコミックス", "ゼノンコミックス", "バンブーコミックス", "ヤングキングコミックス", "マッグガーデン",
     "一迅社", "アース・スターコミックス", "ガルドコミックス", "コロナ・コミックス", "ブレイドコミックス",
-    # 広く拾う
     "コミック", "マンガ",
 ]
 MAX_PRICE = int(os.environ.get("MAX_PRICE", "330"))  # 値下げセールは、この値段（円）以下を集める
 POINT_RATE = int(os.environ.get("POINT_RATE", "20"))  # ポイント還元セールは、何%以上の還元を集める
 # Amazonの検索では値段を「円×100」で指定する（例: 330円 → 33000）
 YEN = 100
+# よくあるセール価格（ピッタリその値段で探す）
+SALE_PRICES = [99, 100, 110]
 # 探し方: (並び順, 最低価格, 最高価格, 見るページ数, 種類)
-#   cheap … 安くなっている本 / free … 無料の本（少しだけ） / point … 高めでもポイントが多く付く本
-PASSES = [
-    ("Price:LowToHigh", 1 * YEN, MAX_PRICE * YEN, 10, "cheap"),
+#   cheap … 安くなっている本 / point … 高めでもポイントが多く付く本
+BIG_PASSES = (
+    [(sort, p * YEN, p * YEN, 10, "cheap") for p in SALE_PRICES for sort in ("Featured", "NewestArrivals")]
+    + [("Featured", 1 * YEN, 98 * YEN, 10, "cheap"),
+       ("Featured", 111 * YEN, MAX_PRICE * YEN, 10, "cheap"),
+       ("Featured", None, 1, 3, "cheap"),
+       ("Featured", (MAX_PRICE + 1) * YEN, None, 10, "point")]
+)
+SMALL_PASSES = [
     ("Featured", 1 * YEN, MAX_PRICE * YEN, 10, "cheap"),
     ("Featured", None, 1, 3, "cheap"),
     ("Featured", (MAX_PRICE + 1) * YEN, None, 10, "point"),
 ]
 # 1回の更新でAPIを使う回数の上限（使いすぎて断られないためのブレーキ）
-MAX_CALLS = int(os.environ.get("MAX_CALLS", "1500"))
+MAX_CALLS = int(os.environ.get("MAX_CALLS", "3000"))
 calls = 0
 # キャンペーンの分類で探すときのキーワード
 CAMPAIGN_QUERIES = ["コミック", "マンガ", "ジャンプコミックスDIGITAL", "講談社コミックス",
@@ -244,12 +249,13 @@ def main():
             continue
         print(f"キャンペーン「{c['name']}」: 新しく {new} 件（合計 {len(found)} 件）")
 
-    for q in QUERIES:
+    plan = [(q, node, BIG_PASSES) for q, node in BIG_QUERIES] + [(q, None, SMALL_PASSES) for q in SMALL_QUERIES]
+    for q, node, passes in plan:
         if calls >= MAX_CALLS:
             print(f"APIを使う回数が上限（{MAX_CALLS}回）に達したので、ここで終了")
             break
-        new = sum(run(q, sort, pages, kind, lo, hi) for sort, lo, hi, pages, kind in PASSES)
-        print(f"「{q}」: 新しく {new} 件（合計 {len(found)} 件）")
+        new = sum(run(q, sort, pages, kind, lo, hi, node) for sort, lo, hi, pages, kind in passes)
+        print(f"「{q}」{'(ジャンル絞り)' if node else ''}: 新しく {new} 件（合計 {len(found)} 件）")
     print(f"APIを使った回数: {calls} 回")
 
     if not found:
@@ -264,6 +270,8 @@ def main():
     print(f"ポイント{POINT_RATE}%以上還元: {pt} 件")
     with_pages = sum(1 for x in items if x.get("pages"))
     print(f"ページ数が分かった本: {with_pages} / {len(items)}")
+    for w in os.environ.get("WATCH", "プラチナエンド ショーハショーテン").split():
+        print(f"確認用「{w}」: {sum(1 for x in items if w in x['title'])} 冊")
     print(f"\n=== 完了: {len(items)} 件（110円以下 {cheap} 件 / 無料 {free} 件） ===")
     for x in [i for i in items if i["price"] > 0][:20]:
         print(f"  {x['price']:>5}円 ({x['saving_percent']}%OFF) {x['title'][:40]}")
