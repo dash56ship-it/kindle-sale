@@ -34,6 +34,12 @@ jobs:
           if [ "${{ github.event_name }}" != "schedule" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          # 自動更新を一時的に止めたいときは、ここに「この日時までお休み」を書く（日本時間）。空なら止めない
+          SKIP_UNTIL="2026-12-23T05:00:00+09:00"
+          if [ -n "$SKIP_UNTIL" ] && [ "$(date +%s)" -lt "$(date -d "$SKIP_UNTIL" +%s)" ]; then
+            echo "$SKIP_UNTIL までお休み中"
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           read -r last sha <<< "$(gh run list -R "$GITHUB_REPOSITORY" -w collect.yml -s success -L 1 --json createdAt,headSha -q '.[0] | "\(.createdAt) \(.headSha)"')"
           # 直近3時間以内に、今と同じ中身（プログラム）で更新できていればお休み。中身が変わっていたら更新する
           if [ -n "$last" ] && [ "$sha" = "$GITHUB_SHA" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 10800 ]; then
