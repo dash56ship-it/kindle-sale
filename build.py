@@ -52,6 +52,10 @@ def load_seen():
 
 # ジャンル（Amazonの分類名と同じ名前）
 GENRES = ["少年マンガ", "青年マンガ", "少女マンガ", "女性マンガ"]
+# 同じ作品がたくさん並ぶときの精査: この冊数以上あって、ほとんど（この割合以上）が
+# 「紙の本の価格なし・110円以下」なら、1話ずつ・分冊で売っている本とみなして作品ごと外す
+SCRUTINY_VOLS = 8
+SCRUTINY_RATIO = 0.8
 # 「まとめ買い向き」とみなす冊数
 BULK_VOLS = 10
 
@@ -118,6 +122,19 @@ def main():
             "u": x["url"],
             "i": x.get("image"),
         })
+
+    dropped = []
+    for key_ in list(groups):
+        vols = groups[key_]["vols"]
+        if len(vols) >= SCRUTINY_VOLS:
+            looks_episode = sum(1 for v in vols if not v["o"] and 0 < v["p"] <= CHEAP_PRICE)
+            if looks_episode >= len(vols) * SCRUTINY_RATIO:
+                dropped.append((groups[key_]["name"], len(vols)))
+                del groups[key_]
+    if dropped:
+        print(f"  精査で外した作品（1話ずつ・分冊の可能性が高い）: {len(dropped)} 作品")
+        for name, n in sorted(dropped, key=lambda d: -d[1])[:40]:
+            print(f"    {n:>3}冊 {name}")
 
     prev = load_seen()
     now = datetime.now(JST)
