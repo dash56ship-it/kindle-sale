@@ -172,8 +172,6 @@ def main():
         })
     series.sort(key=lambda s: (-len(s["vols"]), s["min"]))
 
-    with open(TEMPLATE, encoding="utf-8") as f:
-        page = f.read()
     for i, c in enumerate(campaigns):
         c["count"] = sum(1 for s in series if i in s["c"])
         c["id"] = hashlib.md5(c["name"].encode("utf-8")).hexdigest()[:6]  # 共有URL用の短い名前
@@ -181,22 +179,65 @@ def main():
             c.pop(k, None)
     genres = [{"name": n.replace("マンガ", ""), "count": sum(1 for s in series if s["s"] and i in s["g"])}
               for i, n in enumerate(GENRES)]
-    payload = json.dumps({"updated": data["updated"], "site": SITE_NAME, "url": SITE_URL,
-                          "campaigns": campaigns, "genres": genres,
-                          "bulk": BULK_VOLS, "series": series}, ensure_ascii=False, separators=(",", ":"))
-    payload = payload.replace("</", "<\\/")  # ページの中に安全に埋め込むため
-    desc = (f"Kindleマンガのセール・無料・ポイント還元を1日2回自動でまとめています。"
-            f"今セール中の作品は{sum(1 for x in series if x['s'])}作品（{data['updated']}時点）。")
-    page = page.replace("__SITE_NAME__", html.escape(SITE_NAME))
-    page = page.replace("__SITE_URL__", html.escape(SITE_URL))
-    page = page.replace("__DESCRIPTION__", html.escape(desc))
-    page = page.replace("__SHARE_TEXT__", quote(f"Kindleマンガのセール・無料・ポイント還元まとめ｜{SITE_NAME}"))
-    page = page.replace("__UPDATED__", html.escape(data["updated"]))
-    page = page.replace("__DATA__", payload)
-
     os.makedirs(OUT_DIR, exist_ok=True)
-    with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
-        f.write(page)
+    live = [(i, c) for i, c in enumerate(campaigns) if c["count"] > 0]
+    camp_links = "".join(f'<a href="/c/{c["id"]}/">{html.escape(c["name"])}</a>' for _, c in live)
+    common = {"updated": data["updated"], "site": SITE_NAME, "url": SITE_URL,
+              "campaigns": campaigns, "genres": genres, "bulk": BULK_VOLS}
+
+    def write_page(path, page_series, title, desc, lead, preset=None):
+        page_url = SITE_URL + "/" + (path + "/" if path else "")
+        payload = json.dumps({**common, "page": page_url, "preset": preset, "series": page_series},
+                             ensure_ascii=False, separators=(",", ":"))
+        payload = payload.replace("</", "<\\/")  # ページの中に安全に埋め込むため
+        page = template
+        page = page.replace("__TITLE__", html.escape(title))
+        page = page.replace("__PAGE_URL__", html.escape(page_url))
+        page = page.replace("__LEAD__", lead)
+        page = page.replace("__CAMPAIGN_LINKS__", f"<p class=\"camplinks\">開催中のセール：{camp_links}</p>" if camp_links else "")
+        page = page.replace("__SITE_NAME__", html.escape(SITE_NAME))
+        page = page.replace("__SITE_URL__", html.escape(SITE_URL))
+        page = page.replace("__DESCRIPTION__", html.escape(desc))
+        page = page.replace("__SHARE_TEXT__", quote(title))
+        page = page.replace("__UPDATED__", html.escape(data["updated"]))
+        page = page.replace("__DATA__", payload)
+        out = os.path.join(OUT_DIR, path) if path else OUT_DIR
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
+            f.write(page)
+        return page_url
+
+    with open(TEMPLATE, encoding="utf-8") as f:
+        template = f.read()
+
+    # トップページ
+    sale_count = sum(1 for x in series if x["s"])
+    urls = [write_page("", series, f"{SITE_NAME}｜Kindleマンガのセール・無料まとめ",
+                       f"Kindleマンガのセール・無料・ポイント還元を1日2回自動でまとめています。"
+                       f"今セール中の作品は{sale_count}作品（{data['updated']}時点）。", "")]
+
+    # キャンペーンごとのページ（検索で「〇〇セール 対象作品」と探す人向け）
+    for i, c in live:
+        page_series = [x for x in series if i in x["c"]]
+        until = f"{c['end']}まで" if c["end"] else ""
+        title = f"{c['name']} 対象作品一覧（{c['count']}作品）｜{SITE_NAME}"
+        desc = (f"Kindleの「{c['name']}」{until}開催中。対象のマンガ{c['count']}作品をまとめました。"
+                f"価格は{data['updated']}時点のものです。")
+        lead = (f'<section class="lead"><h2>{html.escape(c["name"])}</h2>'
+                f'<p>{html.escape(until + "開催中・" if until else "")}対象{c["count"]}作品</p>'
+                f'<a href="/">← すべてのセールを見る</a></section>')
+        urls.append(write_page(f"c/{c['id']}", page_series, title, desc, lead, preset=i))
+
+    # 検索エンジン向けのサイトの地図
+    today = datetime.now(JST).strftime("%Y-%m-%d")
+    with open(os.path.join(OUT_DIR, "sitemap.xml"), "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
+        for u in urls:
+            f.write(f"  <url><loc>{html.escape(u)}</loc><lastmod>{today}</lastmod></url>\n")
+        f.write("</urlset>\n")
+    with open(os.path.join(OUT_DIR, "robots.txt"), "w", encoding="utf-8") as f:
+        f.write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
+    print(f"  キャンペーンページ: {len(live)} ページ")
     if os.path.isdir(STATIC_DIR):
         shutil.copytree(STATIC_DIR, OUT_DIR, dirs_exist_ok=True)
     with open(os.path.join(OUT_DIR, SEEN_FILE), "w", encoding="utf-8") as f:

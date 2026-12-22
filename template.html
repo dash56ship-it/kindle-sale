@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__SITE_NAME__｜Kindleマンガのセール・無料まとめ</title>
+<title>__TITLE__</title>
 <meta name="description" content="__DESCRIPTION__">
-<link rel="canonical" href="__SITE_URL__/">
+<link rel="canonical" href="__PAGE_URL__">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="__SITE_NAME__">
-<meta property="og:title" content="__SITE_NAME__｜Kindleマンガのセール・無料まとめ">
+<meta property="og:title" content="__TITLE__">
 <meta property="og:description" content="__DESCRIPTION__">
-<meta property="og:url" content="__SITE_URL__/">
+<meta property="og:url" content="__PAGE_URL__">
 <meta property="og:image" content="__SITE_URL__/ogp.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -98,24 +98,31 @@
   .total span{color:var(--sub);font-weight:500}
   .until{display:inline-block;font-size:.62rem;font-weight:700;color:var(--pt);background:#eaf1fd;border-radius:6px;padding:1px 6px;margin-top:2px}
   #rate{display:none}
+  .lead{max-width:1000px;margin:12px auto 0;padding:12px 16px;background:#fff;border:2px solid var(--pt);border-radius:14px;width:calc(100% - 32px)}
+  .lead h2{font-size:1.05rem;font-weight:800;line-height:1.4}
+  .lead p{font-size:.8rem;color:var(--pt);font-weight:700;margin:2px 0 6px}
+  .lead a{font-size:.78rem;color:var(--sub)}
+  .camplinks{margin-bottom:8px}
+  .camplinks a{display:inline-block;margin:2px 6px;color:var(--pt);font-weight:700}
   footer{max-width:1000px;margin:0 auto;padding:8px 16px 32px;font-size:.72rem;color:var(--sub);text-align:center;line-height:1.8}
 </style>
 </head>
 <body>
 <header>
   <div class="top">
-    <h1>__SITE_NAME__</h1>
+    <h1><a href="/" style="color:inherit;text-decoration:none">__SITE_NAME__</a></h1>
     <div class="updated">最終更新<br><b>__UPDATED__</b></div>
   </div>
   <div class="search"><input id="q" type="search" placeholder="作品名・作者名でさがす"></div>
 </header>
 
+__LEAD__
 <p class="notice">表示している価格は __UPDATED__ 時点のものです。価格と在庫は表示日時時点のもので、変わることがあります。購入前に必ずAmazonで価格をご確認ください。</p>
 
 <div class="share"><span class="lbl">シェア</span>
-  <a class="x" data-share="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__SITE_URL__/" target="_blank" rel="noopener">X</a>
-  <a class="bs" data-share="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__SITE_URL__/" target="_blank" rel="noopener">Bluesky</a>
-  <a class="line" data-share="line" href="https://social-plugins.line.me/lineit/share?url=__SITE_URL__/" target="_blank" rel="noopener">LINE</a>
+  <a class="x" data-share="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__PAGE_URL__" target="_blank" rel="noopener">X</a>
+  <a class="bs" data-share="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__PAGE_URL__" target="_blank" rel="noopener">Bluesky</a>
+  <a class="line" data-share="line" href="https://social-plugins.line.me/lineit/share?url=__PAGE_URL__" target="_blank" rel="noopener">LINE</a>
   <button class="cp" type="button">URLをコピー</button>
 </div>
 
@@ -151,13 +158,14 @@
 <main id="list"></main>
 
 <div class="share bottom"><span class="lbl">シェア</span>
-  <a class="x" data-share="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__SITE_URL__/" target="_blank" rel="noopener">X</a>
-  <a class="bs" data-share="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__SITE_URL__/" target="_blank" rel="noopener">Bluesky</a>
-  <a class="line" data-share="line" href="https://social-plugins.line.me/lineit/share?url=__SITE_URL__/" target="_blank" rel="noopener">LINE</a>
+  <a class="x" data-share="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__PAGE_URL__" target="_blank" rel="noopener">X</a>
+  <a class="bs" data-share="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__PAGE_URL__" target="_blank" rel="noopener">Bluesky</a>
+  <a class="line" data-share="line" href="https://social-plugins.line.me/lineit/share?url=__PAGE_URL__" target="_blank" rel="noopener">LINE</a>
   <button class="cp" type="button">URLをコピー</button>
 </div>
 
 <footer>
+  __CAMPAIGN_LINKS__
   Amazonのアソシエイトとして、当サイトは適格販売により収入を得ています。当サイトの商品リンクにはアフィリエイト広告が含まれます。<br>
   当サイトはAmazonの公式サイトではありません。掲載情報はAmazonのCreators APIから1日2回自動で取得しています。<br>
   割引率は、Amazonが表示する比較価格（主に紙の本の価格）との比較です。
@@ -258,7 +266,7 @@ function stateQuery() {
   const p = new URLSearchParams();
   if (filter !== "all") p.set("tab", filter);
   if (filter === "pt" && rate !== 20) p.set("rate", rate);
-  if (camp !== null) p.set("c", D.campaigns[camp].id);
+  if (camp !== null && camp !== D.preset) p.set("c", D.campaigns[camp].id);
   if (genre !== null) p.set("g", D.genres[genre].name);
   const q = document.getElementById("q").value.trim();
   if (q) p.set("q", q);
@@ -286,7 +294,7 @@ function shareText(count) {
 function updateShare(count) {
   const qs = stateQuery();
   try { history.replaceState(null, "", qs ? "?" + qs : location.pathname); } catch (e) {}
-  const url = D.url + "/" + (qs ? "?" + qs : "");
+  const url = D.page + (qs ? "?" + qs : "");
   const text = shareText(count);
   const enc = encodeURIComponent;
   document.querySelectorAll('[data-share="x"]').forEach(a => a.href = `https://x.com/intent/post?text=${enc(text)}&url=${enc(url)}`);
@@ -304,6 +312,7 @@ function syncUI() {
 }
 
 function readQuery() {
+  if (D.preset !== null && D.preset !== undefined) camp = D.preset;
   const p = new URLSearchParams(location.search);
   const tab = p.get("tab");
   if (tab && document.querySelector(`#tabs button[data-f="${CSS.escape(tab)}"]`)) filter = tab;
