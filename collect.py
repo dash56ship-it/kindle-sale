@@ -17,6 +17,8 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
+from collections import Counter
+
 import requests
 
 from campaign_list import load_campaigns
@@ -45,7 +47,7 @@ SMALL_QUERIES = [
     "裏少年サンデーコミックス", "ちゃおコミックス", "ドラゴンコミックスエイジ", "電撃コミックスNEXT",
     "コミックライド", "ガンガンコミックスUP!", "ジェッツコミックス", "秋田書店", "ヤングチャンピオン・コミックス",
     "バンチコミックス", "ゼノンコミックス", "バンブーコミックス", "ヤングキングコミックス", "マッグガーデン",
-    "一迅社", "アース・スターコミックス", "ガルドコミックス", "コロナ・コミックス", "ブレイドコミックス",
+    "朝日コミックス", "一迅社", "アース・スターコミックス", "ガルドコミックス", "コロナ・コミックス", "ブレイドコミックス",
     "コミック", "マンガ",
 ]
 MAX_PRICE = int(os.environ.get("MAX_PRICE", "330"))  # 値下げセールは、この値段（円）以下を集める
@@ -61,16 +63,21 @@ BIG_PASSES = (
     + [("Featured", 1 * YEN, 98 * YEN, 10, "cheap"),
        ("Featured", 111 * YEN, MAX_PRICE * YEN, 10, "cheap"),
        ("Featured", None, 1, 3, "cheap"),
-       ("Featured", (MAX_PRICE + 1) * YEN, None, 10, "point")]
+       ("Featured", (MAX_PRICE + 1) * YEN, None, 6, "point")]
 )
 SMALL_PASSES = [
     ("Featured", 1 * YEN, MAX_PRICE * YEN, 10, "cheap"),
     ("Featured", None, 1, 3, "cheap"),
-    ("Featured", (MAX_PRICE + 1) * YEN, None, 10, "point"),
+    ("Featured", (MAX_PRICE + 1) * YEN, None, 6, "point"),
 ]
 # 1回の更新でAPIを使う回数の上限（使いすぎて断られないためのブレーキ）
 MAX_CALLS = int(os.environ.get("MAX_CALLS", "3000"))
 calls = 0
+# 還元セールの深掘り: 還元が多い本ばかり集まっている分類を自動で見つけて、そこを集中的に探す
+DIG_MIN_BOOKS = 4      # 還元の多い本がこの冊数以上入っている分類で、
+DIG_PRECISION = 0.6    # 見かけた本のうち、この割合以上が高還元なら深掘りする
+DIG_MAX_NODES = 6      # 深掘りする分類の数
+DIG_MAX_CALLS = int(os.environ.get("DIG_MAX_CALLS", "300"))  # 深掘りに使うAPIの回数の上限
 # キャンペーンの分類で探すときのキーワード
 CAMPAIGN_QUERIES = ["コミック", "マンガ", "ジャンプコミックスDIGITAL", "講談社コミックス",
                     "ヤングジャンプコミックスDIGITAL", "角川コミックス・エース"]
@@ -145,6 +152,8 @@ def pick(item):
     authors = [c.get("name") for c in ((info.get("byLineInfo") or {}).get("contributors") or []) if c.get("name")]
     nodes = [n.get("displayName") for n in ((item.get("browseNodeInfo") or {}).get("browseNodes") or [])
              if n.get("displayName")]
+    node_ids = {n["id"]: n.get("displayName") or "" for n in ((item.get("browseNodeInfo") or {}).get("browseNodes") or [])
+                if n.get("id")}
     pages = (((info.get("contentInfo") or {}).get("pagesCount") or {}).get("displayValue"))
     image = ((((item.get("images") or {}).get("primary") or {}).get("large") or {}).get("url"))
     listings = ((item.get("offersV2") or {}).get("listings")) or []
@@ -168,6 +177,7 @@ def pick(item):
         "url": item.get("detailPageURL"),
         "pages": pages,
         "nodes": nodes,
+        "node_ids": node_ids,
     }
 
 
@@ -192,6 +202,32 @@ def accept(p, kind):
     if kind == "point":
         return point_rate(p) >= POINT_RATE
     return True  # campaign … キャンペーン対象はそのまま候補にする
+
+
+LABEL_IN_TITLE = re.compile(r"[（(]([^（()）]*[^0-9０-９（()）][^（()）]*)[)）]\s*$")
+
+
+def dig_targets(seen, done):
+    """還元の多い本が集まっている分類を、(分類ID, 名前, 冊数, 探す言葉) で返す"""
+    high, total, labels, names = Counter(), Counter(), {}, {}
+    for p in seen.values():
+        if p["price"] <= MAX_PRICE:
+            continue
+        is_high = point_rate(p) >= POINT_RATE
+        m = LABEL_IN_TITLE.search(p["title"])
+        for i, name in p["node_ids"].items():
+            total[i] += 1
+            names[i] = name
+            if is_high:
+                high[i] += 1
+                if m:
+                    labels.setdefault(i, Counter())[m.group(1).strip()] += 1
+    out = []
+    for i, n in high.most_common():
+        if i not in done and n >= DIG_MIN_BOOKS and n / total[i] >= DIG_PRECISION:
+            words = [w for w, _ in labels.get(i, Counter()).most_common(5)] + ["コミック"]
+            out.append((i, names[i], n, words))
+    return out
 
 
 def skip(p, excludes):
@@ -226,6 +262,7 @@ def main():
 
     excludes = load_exclude()
     found = {}
+    seen = {}  # 見かけた本すべて（還元の多い分類を見つけるため。保存はしない）
 
     def run(q, sort, pages, kind, lo=None, hi=None, node=None):
         new = 0
@@ -236,6 +273,8 @@ def main():
                 break
             for it in items:
                 p = pick(it)
+                if p:
+                    seen[p["asin"]] = p
                 if p and p["asin"] not in found and accept(p, kind) and not skip(p, excludes):
                     found[p["asin"]] = p
                     new += 1
@@ -258,18 +297,37 @@ def main():
             break
         new = sum(run(q, sort, pages, kind, lo, hi, node) for sort, lo, hi, pages, kind in passes)
         print(f"「{q}」{'(ジャンル絞り)' if node else ''}: 新しく {new} 件（合計 {len(found)} 件）")
+
+    # 還元セールの深掘り（1か所掘るたびに、次にどこを掘るか選び直す）
+    done, dig_start = set(), calls
+    while len(done) < DIG_MAX_NODES and calls - dig_start < DIG_MAX_CALLS and calls < MAX_CALLS:
+        targets = dig_targets(seen, done)
+        if not targets:
+            break
+        node, name, n, words = targets[0]
+        done.add(node)
+        new = 0
+        for w in words:
+            for sort in ("Featured", "NewestArrivals"):
+                left = DIG_MAX_CALLS - (calls - dig_start)
+                if left > 0:
+                    new += run(w, sort, min(10, left), "point", lo=(MAX_PRICE + 1) * YEN, node=node)
+        print(f"還元の深掘り「{name}」({node}): 新しく {new} 件")
+    print(f"深掘りに使った回数: {calls - dig_start} 回")
     print(f"APIを使った回数: {calls} 回")
 
     if not found:
         sys.exit("[エラー] 1件も取れませんでした")
 
     items = sorted(found.values(), key=lambda x: (x["price"], -(x["saving_percent"] or 0)))
+    for x in items:
+        x.pop("node_ids", None)
     save(os.path.join(DATA_DIR, "items.json"), {"updated": now, "count": len(items), "items": items})
 
     cheap = sum(1 for x in items if x["price"] <= 110)
     free = sum(1 for x in items if x["price"] == 0)
     pt = sum(1 for x in items if point_rate(x) >= POINT_RATE)
-    print(f"ポイント{POINT_RATE}%以上還元: {pt} 件")
+    print(f"ポイント{POINT_RATE}%以上還元: {pt} 件（50%以上 {sum(1 for x in items if point_rate(x) >= 50)} 件）")
     with_pages = sum(1 for x in items if x.get("pages"))
     print(f"ページ数が分かった本: {with_pages} / {len(items)}")
     for w in os.environ.get("WATCH", "プラチナエンド ショーハショーテン").split():
