@@ -71,7 +71,7 @@ SMALL_PASSES = [
     ("Featured", (MAX_PRICE + 1) * YEN, None, 6, "point"),
 ]
 # 1回の更新でAPIを使う回数の上限（使いすぎて断られないためのブレーキ）
-MAX_CALLS = int(os.environ.get("MAX_CALLS", "3000"))
+MAX_CALLS = int(os.environ.get("MAX_CALLS", "2400"))
 calls = 0
 # 還元セールの深掘り: 還元が多い本ばかり集まっている分類を自動で見つけて、そこを集中的に探す
 DIG_MIN_BOOKS = 4      # 還元の多い本がこの冊数以上入っている分類で、
