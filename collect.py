@@ -21,6 +21,7 @@ from collections import Counter
 
 import requests
 
+import priority
 from campaign_list import load_campaigns
 from amazon_api import MARKETPLACE, env, get_token
 
@@ -37,7 +38,7 @@ BIG_QUERIES = [
     ("週刊少年マガジンコミックス", None), ("講談社コミックス", SHONEN), ("講談社コミックス", JOSEI),
     ("アフタヌーンコミックス", None), ("モーニングコミックス", None), ("マガジンポケットコミックス", None),
     ("少年サンデーコミックス", None), ("ビッグコミックス", None), ("フラワーコミックス", None),
-    ("角川コミックス・エース", None), ("MFコミックス", None), ("ガンガンコミックス", None),
+    ("角川コミックス・エース", None), ("ヤングマガジンコミックス", None), ("ガンガンコミックス", None),
     ("ヤングアニマルコミックス", None), ("花とゆめコミックス", None), ("少年チャンピオン・コミックス", None),
     ("アクションコミックス", None),
 ]
@@ -45,9 +46,9 @@ BIG_QUERIES = [
 SMALL_QUERIES = [
     "りぼんマスコットコミックスDIGITAL", "クイーンズコミックスDIGITAL", "デザートコミックス", "BE・LOVEコミックス",
     "裏少年サンデーコミックス", "ちゃおコミックス", "ドラゴンコミックスエイジ", "電撃コミックスNEXT",
-    "コミックライド", "ガンガンコミックスUP!", "ジェッツコミックス", "秋田書店", "ヤングチャンピオン・コミックス",
+    "ビームコミックス", "HARTA COMIX", "IKKI COMIX", "イブニングコミックス", "MFコミックス", "ガンガンコミックスUP!", "ジェッツコミックス", "秋田書店", "ヤングチャンピオン・コミックス",
     "バンチコミックス", "ゼノンコミックス", "バンブーコミックス", "ヤングキングコミックス", "マッグガーデン",
-    "朝日コミックス", "一迅社", "アース・スターコミックス", "ガルドコミックス", "コロナ・コミックス", "ブレイドコミックス",
+    "朝日コミックス", "一迅社",
     "コミック", "マンガ",
 ]
 MAX_PRICE = int(os.environ.get("MAX_PRICE", "330"))  # 値下げセールは、この値段（円）以下を集める
@@ -243,6 +244,8 @@ def skip(p, excludes):
         return True
     if 0 < p["price"] < BUNSATSU_PRICE and not p["paper_price"]:
         return True
+    if priority.is_favorite(p):  # 推しは、出版社ごと外していても残す
+        return p["asin"] in excludes
     return any(e == p["asin"] or e in p["title"] for e in excludes)
 
 

@@ -17,6 +17,7 @@ from urllib.parse import quote
 
 import requests
 
+import priority
 from campaign_list import in_campaign, load_banners, load_campaigns
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -108,7 +109,8 @@ def main():
         name, vol = series_of(x["title"])
         key = (name, (x.get("authors") or [""])[0])
         g = groups.setdefault(key, {"name": name, "authors": x.get("authors") or [], "vols": [], "camp": set(),
-                                    "sale": False, "genre": set()})
+                                    "sale": False, "genre": set(), "rank": 1})
+        g["rank"] = min(g["rank"], priority.rank(x))
         g["camp"].update(camp)
         g["genre"].update(i for i, name in enumerate(GENRES) if name in (x.get("nodes") or []))
         g["sale"] = g["sale"] or is_sale(x)
@@ -165,12 +167,13 @@ def main():
             "osum": sum(v["o"] for v in vols) if all(v["o"] for v in vols) else None,
             "c": sorted(g["camp"]),
             "s": g["sale"],
+            "r": g["rank"],
             "g": sorted(g["genre"]),
             "t": first,
             "new": is_new,
             "vols": vols,
         })
-    series.sort(key=lambda s: (-len(s["vols"]), s["min"]))
+    series.sort(key=lambda s: (s["r"], -len(s["vols"]), s["min"]))
 
     for i, c in enumerate(campaigns):
         c["count"] = sum(1 for s in series if i in s["c"])
@@ -257,6 +260,7 @@ def main():
     print(f"ページを作成: {len(series)} シリーズ / {total_vols} 冊")
     for c in campaigns:
         print(f"  キャンペーン「{c['name']}」: {c['count']} シリーズ")
+    print(f"  先に見せる作品: {sum(1 for s in series if s['s'] and s['r'] == 0)} / 後ろに回す作品: {sum(1 for s in series if s['s'] and s['r'])}")
     print("  ジャンル: " + " / ".join(f"{g['name']} {g['count']}" for g in genres))
     print(f"  まとめ買い向き（{BULK_VOLS}冊以上）: {sum(1 for x in series if x['s'] and len(x['vols']) >= BULK_VOLS)} シリーズ")
 
