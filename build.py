@@ -228,6 +228,7 @@ def main():
                 f'<a href="/">← すべてのセールを見る</a></section>')
         urls.append(write_page(f"c/{c['id']}", page_series, title, desc, lead, preset=i))
 
+    urls.append(SITE_URL + "/about/")
     # 検索エンジン向けのサイトの地図
     today = datetime.now(JST).strftime("%Y-%m-%d")
     with open(os.path.join(OUT_DIR, "sitemap.xml"), "w", encoding="utf-8") as f:
