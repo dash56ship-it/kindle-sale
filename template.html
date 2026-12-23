@@ -105,6 +105,10 @@
   .lead h2{font-size:1.05rem;font-weight:800;line-height:1.4}
   .lead p{font-size:.8rem;color:var(--pt);font-weight:700;margin:2px 0 6px}
   .lead a{font-size:.78rem;color:var(--sub)}
+  .banner{display:block;max-width:968px;width:calc(100% - 32px);margin:8px auto 0;padding:8px 12px;background:#fff;border:1px solid var(--line);border-left:5px solid var(--accent2);text-decoration:none;line-height:1.45}
+  .banner b{display:block;font-size:.82rem;font-weight:800}
+  .banner b::after{content:" ›"}
+  .banner span{font-size:.7rem;color:var(--sub)}
   .camplinks{margin-bottom:8px}
   .camplinks a{display:inline-block;margin:2px 6px;color:var(--pt);font-weight:700}
   footer{max-width:1000px;margin:0 auto;padding:8px 16px 32px;font-size:.72rem;color:var(--sub);text-align:center;line-height:1.8}
@@ -145,6 +149,7 @@ __LEAD__
 
 <div class="chips" id="genre" hidden><span class="lbl">ジャンル</span></div>
 
+__BANNERS__
 <div class="camp" id="camp" hidden><span class="lbl">開催中</span></div>
 
 <div class="bar">
@@ -222,7 +227,7 @@ function card(s) {
   const total = s.vols.length > 1 && s.sum > 0
     ? `<div class="total">${s.vols.length}冊で合計 ${yen(s.sum)}${s.osum && s.osum > s.sum ? `<br><span>紙の本なら ${yen(s.osum)}</span>` : ""}</div>` : "";
   const until = s.c.map(i => D.campaigns[i]).filter(c => c && c.end).slice(0, 1)
-    .map(c => `<div><span class="until">〜${esc(c.end)} まとめ買い対象</span></div>`).join("");
+    .map(c => `<div><span class="until">セール ${esc(c.end)}まで</span></div>`).join("");
   return `<article class="card">
     <div class="cover">${cover}${badge}${pt}${s.new ? '<span class="newb">NEW</span>' : ""}</div>
     <div class="body">

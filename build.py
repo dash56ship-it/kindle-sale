@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 import requests
 
-from campaign_list import in_campaign, load_campaigns
+from campaign_list import in_campaign, load_banners, load_campaigns
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data", "items.json")
@@ -182,6 +182,13 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     live = [(i, c) for i, c in enumerate(campaigns) if c["count"] > 0]
     camp_links = "".join(f'<a href="/c/{c["id"]}/">{html.escape(c["name"])}</a>' for _, c in live)
+    tag = os.environ.get("PARTNER_TAG", "").strip()
+    banners = ""
+    for b in load_banners():
+        url = b["url"] + (("&" if "?" in b["url"] else "?") + "tag=" + quote(tag) if tag else "")
+        until = f"（{b['end']}まで）" if b["end"] else ""
+        banners += (f'<a class="banner" href="{html.escape(url)}" target="_blank" rel="nofollow sponsored noopener">'
+                    f'<b>{html.escape(b["name"] + until)}</b><span>{html.escape(b["text"])}</span></a>')
     common = {"updated": data["updated"], "site": SITE_NAME, "url": SITE_URL,
               "campaigns": campaigns, "genres": genres, "bulk": BULK_VOLS}
 
@@ -194,6 +201,7 @@ def main():
         page = page.replace("__TITLE__", html.escape(title))
         page = page.replace("__PAGE_URL__", html.escape(page_url))
         page = page.replace("__LEAD__", lead)
+        page = page.replace("__BANNERS__", banners)
         page = page.replace("__CAMPAIGN_LINKS__", f"<p class=\"camplinks\">開催中のセール：{camp_links}</p>" if camp_links else "")
         page = page.replace("__SITE_NAME__", html.escape(SITE_NAME))
         page = page.replace("__SITE_URL__", html.escape(SITE_URL))

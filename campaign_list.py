@@ -33,6 +33,25 @@ def load_campaigns():
     return out
 
 
+def load_banners():
+    """banners.txt から、今日やっている案内だけ返す"""
+    today = datetime.now(timezone(timedelta(hours=9))).date()
+    out = []
+    try:
+        with open(os.path.join(os.path.dirname(PATH), "banners.txt"), encoding="utf-8") as f:
+            for line in f:
+                if not line.strip() or line.startswith("#"):
+                    continue
+                name, text, url, end_s = ([p.strip() for p in line.split("|")] + [""] * 4)[:4]
+                end = date.fromisoformat(end_s) if end_s else None
+                if end and end < today:
+                    continue
+                out.append({"name": name, "text": text, "url": url, "end": f"{end.month}/{end.day}" if end else ""})
+    except FileNotFoundError:
+        pass
+    return out
+
+
 def in_campaign(c, item):
     """その本がキャンペーンの対象か"""
     if c.get("label"):
