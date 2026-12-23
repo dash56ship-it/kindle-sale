@@ -14,11 +14,13 @@ def load_campaigns():
             for line in f:
                 if not line.strip() or line.startswith("#"):
                     continue
-                parts = [p.strip() for p in line.split("|")] + ["", "", ""]
+                parts = [p.strip() for p in line.split("|")] + ["", "", "", ""]
                 name, key, end_s, node = parts[0], parts[1], parts[2], parts[3]
                 if not name or not key:
                     continue
-                end = date.fromisoformat(end_s) if end_s else None
+                # 日付の前に ? を付けると「終了日は未確認」。サイトには出さず、その日を過ぎたら消すだけに使う
+                unsure = end_s.startswith("?")
+                end = date.fromisoformat(end_s.lstrip("?")) if end_s else None
                 if end and end < today:
                     continue
                 # 「レーベル名@値段」と書くと、分類ではなく「タイトルにレーベル名を含み、その値段の本」で見分ける
@@ -27,7 +29,8 @@ def load_campaigns():
                     label, p = key.rsplit("@", 1)
                     price = int(p)
                 out.append({"name": name, "key": key, "node": node, "label": label, "price": price,
-                            "end": f"{end.month}/{end.day}" if end else ""})
+                            "max": int(parts[4]) if parts[4] else None,
+                            "end": f"{end.month}/{end.day}" if end and not unsure else ""})
     except FileNotFoundError:
         pass
     return out
@@ -56,4 +59,6 @@ def in_campaign(c, item):
     """その本がキャンペーンの対象か"""
     if c.get("label"):
         return c["label"] in item.get("title", "") and item.get("price") == c["price"]
+    if c.get("max") is not None and item.get("price", 0) > c["max"]:
+        return False
     return any(c["key"] in n for n in (item.get("nodes") or []))

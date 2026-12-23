@@ -178,7 +178,7 @@ def main():
     for i, c in enumerate(campaigns):
         c["count"] = sum(1 for s in series if i in s["c"])
         c["id"] = hashlib.md5(c["name"].encode("utf-8")).hexdigest()[:6]  # 共有URL用の短い名前
-        for k in ("node", "label", "price", "key"):
+        for k in ("node", "label", "price", "key", "max"):
             c.pop(k, None)
     genres = [{"name": n.replace("マンガ", ""), "count": sum(1 for s in series if s["s"] and i in s["g"])}
               for i, n in enumerate(GENRES)]

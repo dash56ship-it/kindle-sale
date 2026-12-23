@@ -85,6 +85,7 @@ MANGA_NODE = re.compile(r"(マンガ|漫画|コミック|コミックス)$")
 # キャンペーンの分類で探すときのキーワード
 CAMPAIGN_QUERIES = ["コミック", "マンガ", "ジャンプコミックスDIGITAL", "講談社コミックス",
                     "ヤングジャンプコミックスDIGITAL", "角川コミックス・エース"]
+CAMPAIGN_CALLS = 120  # 1つのキャンペーンに使うAPIの回数の上限
 # 1話ずつの「単話」はサイトに載せない
 SKIP_TITLE = re.compile(
     r"^[0-9０-９]+話|[0-9０-９]話[ 　(（]|第[0-9０-９]+話|最終話|話販売|単話|分冊版|話売り|マイクロ"
@@ -293,7 +294,12 @@ def main():
         if c["label"]:
             new = run(c["label"], "Featured", 10, "campaign", lo=c["price"] * YEN, hi=c["price"] * YEN)
         elif c["node"]:
-            new = sum(run(q, "Featured", 10, "campaign", node=c["node"]) for q in CAMPAIGN_QUERIES)
+            new, start = 0, calls
+            hi = c["max"] * YEN if c["max"] else None
+            for q in dict.fromkeys(CAMPAIGN_QUERIES + [q for q, _ in BIG_QUERIES]):
+                left = CAMPAIGN_CALLS - (calls - start)
+                if left > 0:
+                    new += run(q, "Featured", min(10, left), "campaign", hi=hi, node=c["node"])
         else:
             continue
         print(f"キャンペーン「{c['name']}」: 新しく {new} 件（合計 {len(found)} 件）")
