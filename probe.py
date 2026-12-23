@@ -3,6 +3,8 @@
 入力: ASIN（スペース区切り） … その本の分類を全部表示
       ? 言葉               … その言葉で検索し、名前に「日替」「セール」「Deal」を含む分類を表示
       node 分類ID          … その分類に入っている本を表示
+      pt 条件 / 条件 ...    … 条件ごとに30冊見て、20%以上還元の割合と、還元本に多い分類を表示
+                              条件は「言葉」か「@分類ID 言葉」。例: pt アクションコミックス / @3085855051 コミック
 """
 import os
 import sys
@@ -20,6 +22,7 @@ if not args:
 token = get_token(env("CREATORS_CLIENT_ID"), env("CREATORS_CLIENT_SECRET"), env("CREATORS_VERSION"))
 BASE = {"marketplace": MARKETPLACE, "partnerTag": env("PARTNER_TAG"),
         "resources": ["itemInfo.title", "offersV2.listings.price", "offersV2.listings.dealDetails",
+                      "offersV2.listings.loyaltyPoints",
                       "browseNodeInfo.browseNodes"]}
 
 
@@ -57,6 +60,30 @@ if args[0] == "?":
                          if any(w in (n.get("displayName") or "") for w in ("日替", "セール", "Deal", "deal", "Daily")))
     for (i, name), c in count.most_common(30):
         print(f"   {c}  {i}  {name}")
+elif args[0] == "pt":
+    high, low = Counter(), Counter()
+    nh = nl = 0
+    for cond in " ".join(args[1:]).split("/"):
+        words, kw = cond.split(), {}
+        if words[0].startswith("@"):
+            kw["browseNodeId"] = words.pop(0)[1:]
+        rates = []
+        for page in (1, 2, 3):
+            for it in call(SEARCH_URL, keywords=" ".join(words), searchIndex="KindleStore", itemCount=10,
+                           itemPage=page, minPrice=33100, **kw):
+                l = ((it.get("offersV2") or {}).get("listings") or [{}])[0]
+                p = ((l.get("price") or {}).get("money") or {}).get("amount") or 0
+                r = ((l.get("loyaltyPoints") or {}).get("points") or 0) * 100 // p if p else 0
+                rates.append(int(r))
+                names = {(n.get("id"), n.get("displayName")) for n in nodes(it)}
+                if r >= 20:
+                    high.update(names); nh += 1
+                else:
+                    low.update(names); nl += 1
+        print(f"【{cond.strip()}】 {sum(r >= 20 for r in rates)}/{len(rates)}冊が20%以上 {sorted(rates, reverse=True)[:12]}")
+    print(f"還元本 {nh}冊 / そのほか {nl}冊")
+    for k, c in sorted(high.items(), key=lambda x: -(x[1] / max(nh, 1) - low[x[0]] / max(nl, 1)))[:25]:
+        print(f"   還元本{c}/{nh} ほか{low[k]}/{nl}  {k[0]}  {k[1]}")
 elif args[0] == "node":
     for it in call(SEARCH_URL, browseNodeId=args[1], searchIndex="KindleStore", itemCount=10,
                    **({"keywords": " ".join(args[2:])} if len(args) > 2 else {})):
