@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 from campaign_list import load_campaigns
-from test_one_book import MARKETPLACE, env, get_token
+from amazon_api import MARKETPLACE, env, get_token
 
 SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
 JST = timezone(timedelta(hours=9))
