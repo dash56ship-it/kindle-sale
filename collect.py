@@ -78,6 +78,9 @@ DIG_MIN_BOOKS = 4      # 還元の多い本がこの冊数以上入っている�
 DIG_PRECISION = 0.6    # 見かけた本のうち、この割合以上が高還元なら深掘りする
 DIG_MAX_NODES = 6      # 深掘りする分類の数
 DIG_MAX_CALLS = int(os.environ.get("DIG_MAX_CALLS", "300"))  # 深掘りに使うAPIの回数の上限
+DIG_NODE_CALLS = 100   # 1つの分類に使う回数の上限（1か所で使い切らず、ほかの還元セールも拾うため）
+# マンガの分類名（「青年マンガ」「少女コミック」など）。深掘りでは小説なども混ざるので、これが付いた本だけ拾う
+MANGA_NODE = re.compile(r"(マンガ|漫画|コミック|コミックス)$")
 # キャンペーンの分類で探すときのキーワード
 CAMPAIGN_QUERIES = ["コミック", "マンガ", "ジャンプコミックスDIGITAL", "講談社コミックス",
                     "ヤングジャンプコミックスDIGITAL", "角川コミックス・エース"]
@@ -201,6 +204,8 @@ def accept(p, kind):
         return p["price"] <= MAX_PRICE
     if kind == "point":
         return point_rate(p) >= POINT_RATE
+    if kind == "dig":
+        return point_rate(p) >= POINT_RATE and any(MANGA_NODE.search(n) for n in p["nodes"])
     return True  # campaign … キャンペーン対象はそのまま候補にする
 
 
@@ -306,13 +311,17 @@ def main():
             break
         node, name, n, words = targets[0]
         done.add(node)
-        new = 0
-        for w in words:
-            for sort in ("Featured", "NewestArrivals"):
-                left = DIG_MAX_CALLS - (calls - dig_start)
+        new, node_start = 0, calls
+        # まず全部の言葉をおすすめ順で、回数が残っていれば新しい順でも探す
+        for sort in ("Featured", "NewestArrivals"):
+            for w in words:
+                left = min(DIG_MAX_CALLS - (calls - dig_start), DIG_NODE_CALLS - (calls - node_start))
                 if left > 0:
-                    new += run(w, sort, min(10, left), "point", lo=(MAX_PRICE + 1) * YEN, node=node)
+                    new += run(w, sort, min(10, left), "dig", lo=(MAX_PRICE + 1) * YEN, node=node)
         print(f"還元の深掘り「{name}」({node}): 新しく {new} 件")
+    not_manga = [p["title"] for a, p in seen.items() if a not in found and point_rate(p) >= POINT_RATE
+                 and not any(MANGA_NODE.search(n) for n in p["nodes"])]
+    print(f"マンガではないとみて外した還元本: {len(not_manga)} 冊 例: {not_manga[:8]}")
     print(f"深掘りに使った回数: {calls - dig_start} 回")
     print(f"APIを使った回数: {calls} 回")
 
