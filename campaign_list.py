@@ -14,7 +14,7 @@ def load_campaigns():
             for line in f:
                 if not line.strip() or line.startswith("#"):
                     continue
-                parts = [p.strip() for p in line.split("|")] + ["", "", "", "", ""]
+                parts = [p.strip() for p in line.split("|")] + ["", "", "", "", "", ""]
                 name, key, end_s, node = parts[0], parts[1], parts[2], parts[3]
                 if not name or not key:
                     continue
@@ -31,6 +31,7 @@ def load_campaigns():
                 out.append({"name": name, "key": key, "node": node, "label": label, "price": price,
                             "max": int(parts[4]) if parts[4] else None,
                             "coupon": int(parts[5]) if parts[5] else 0,
+                            "off": int(parts[6]) if parts[6] else 0,
                             "end": f"{end.month}/{end.day}" if end and not unsure else ""})
     except FileNotFoundError:
         pass
@@ -62,4 +63,8 @@ def in_campaign(c, item):
         return c["label"] in item.get("title", "") and item.get("price") == c["price"]
     if c.get("max") is not None and item.get("price", 0) > c["max"]:
         return False
+    if c.get("off"):  # 割引されていない巻も混ざるセール: ○%以上安い本か、110円以下の本だけ
+        price, paper = item.get("price") or 0, item.get("paper_price") or 0
+        if not (price <= 110 or (paper and (paper - price) / paper * 100 >= c["off"])):
+            return False
     return any(c["key"] in n for n in (item.get("nodes") or []))

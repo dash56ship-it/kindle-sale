@@ -91,6 +91,11 @@ WIDE_CALLS = 300
 COUPON_LABELS = ["少年サンデーコミックス", "ビッグコミックス"]
 COUPON_VOLS = 15
 COUPON_CALLS = 400
+# 割引されていない巻や小説も混ざるKADOKAWAのセールは、安い順の値段帯 × レーベルで探す
+OFF_QUERIES = ["角川コミックス・エース", "ドラゴンコミックスエイジ", "電撃コミックスNEXT", "MFC", "MFコミックス",
+               "少年マンガ", "青年マンガ", "マンガ"]
+OFF_BANDS = [(1, 110), (111, 340), (341, 550)]
+OFF_CALLS = 250
 # 1話ずつの「単話」はサイトに載せない
 SKIP_TITLE = re.compile(
     r"^[0-9０-９]+話|[0-9０-９]話[ 　(（]|第[0-9０-９]+話|最終話|話販売|単話|分冊版|話売り|マイクロ"
@@ -353,6 +358,9 @@ def main():
                          (1 * YEN, (top - 2) * YEN)]
                 jobs = [(q, lo, hi, "wide") for q in WIDE_QUERIES for lo, hi in bands]
                 limit = WIDE_CALLS
+            elif c["off"]:
+                jobs = [(q, lo * YEN, hi * YEN, "wide") for lo, hi in OFF_BANDS for q in OFF_QUERIES]
+                limit = OFF_CALLS
             elif c["coupon"]:
                 words = COUPON_LABELS + [f"{q} {v}" for v in range(1, COUPON_VOLS + 1) for q in COUPON_LABELS]
                 jobs = [(q, None, None, "wide") for q in words]
