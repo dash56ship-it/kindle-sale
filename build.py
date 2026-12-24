@@ -57,6 +57,7 @@ GENRES = ["少年マンガ", "青年マンガ", "少女マンガ", "女性マン
 # 「紙の本の価格なし・110円以下」なら、1話ずつ・分冊で売っている本とみなして作品ごと外す
 SCRUTINY_VOLS = 8
 SCRUTINY_RATIO = 0.8
+FULL_PAGES = 120  # ページ数がこれ以上と分かっている本は、1話ずつの本ではなくふつうの単行本
 # 「まとめ買い向き」とみなす冊数
 BULK_VOLS = 10
 
@@ -123,13 +124,14 @@ def main():
             "pt": x.get("points") or 0,
             "u": x["url"],
             "i": x.get("image"),
+            "full": str(x.get("pages") or "").isdigit() and int(x["pages"]) >= FULL_PAGES,
         })
 
     dropped = []
     for key_ in list(groups):
         vols = groups[key_]["vols"]
         if len(vols) >= SCRUTINY_VOLS:
-            looks_episode = sum(1 for v in vols if not v["o"] and 0 < v["p"] <= CHEAP_PRICE)
+            looks_episode = sum(1 for v in vols if not v["o"] and not v["full"] and 0 < v["p"] <= CHEAP_PRICE)
             if looks_episode >= len(vols) * SCRUTINY_RATIO:
                 dropped.append((groups[key_]["name"], len(vols)))
                 del groups[key_]
@@ -137,6 +139,10 @@ def main():
         print(f"  精査で外した作品（1話ずつ・分冊の可能性が高い）: {len(dropped)} 作品")
         for name, n in sorted(dropped, key=lambda d: -d[1])[:40]:
             print(f"    {n:>3}冊 {name}")
+
+    for g in groups.values():
+        for v in g["vols"]:
+            v.pop("full")
 
     prev = load_seen()
     now = datetime.now(JST)

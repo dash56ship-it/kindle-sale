@@ -72,13 +72,13 @@ SMALL_PASSES = [
     ("Featured", (MAX_PRICE + 1) * YEN, None, 6, "point"),
 ]
 # 1回の更新でAPIを使う回数の上限（使いすぎて断られないためのブレーキ）
-MAX_CALLS = int(os.environ.get("MAX_CALLS", "2400"))
+MAX_CALLS = int(os.environ.get("MAX_CALLS", "2800"))
 calls = 0
 # 還元セールの深掘り: 還元が多い本ばかり集まっている分類を自動で見つけて、そこを集中的に探す
 DIG_MIN_BOOKS = 4      # 還元の多い本がこの冊数以上入っている分類で、
 DIG_PRECISION = 0.6    # 見かけた本のうち、この割合以上が高還元なら深掘りする
 DIG_MAX_NODES = 6      # 深掘りする分類の数
-DIG_MAX_CALLS = int(os.environ.get("DIG_MAX_CALLS", "300"))  # 深掘りに使うAPIの回数の上限
+DIG_MAX_CALLS = int(os.environ.get("DIG_MAX_CALLS", "400"))  # 深掘りに使うAPIの回数の上限
 DIG_NODE_CALLS = 100   # 1つの分類に使う回数の上限（1か所で使い切らず、ほかの還元セールも拾うため）
 # マンガの分類名（「青年マンガ」「少女コミック」など）。深掘りでは小説なども混ざるので、これが付いた本だけ拾う
 MANGA_NODE = re.compile(r"(マンガ|漫画|コミック|コミックス)$")
@@ -86,6 +86,9 @@ MANGA_NODE = re.compile(r"(マンガ|漫画|コミック|コミックス)$")
 CAMPAIGN_QUERIES = ["コミック", "マンガ", "ジャンプコミックスDIGITAL", "講談社コミックス",
                     "ヤングジャンプコミックスDIGITAL", "角川コミックス・エース"]
 CAMPAIGN_CALLS = 120  # 1つのキャンペーンに使うAPIの回数の上限
+# 「100円以下」のように値段の上限があるキャンペーンは、出版社がばらばらで本も多いので、ジャンル × 値段で細かく分けて探す
+WIDE_QUERIES = ["少年マンガ", "青年マンガ", "少女マンガ", "女性マンガ", "コミック", "マンガ", "1巻"]
+WIDE_CALLS = 300
 # 1話ずつの「単話」はサイトに載せない
 SKIP_TITLE = re.compile(
     r"^[0-9０-９]+話|[0-9０-９]話[ 　(（]|第[0-9０-９]+話|最終話|話販売|単話|分冊版|話売り|マイクロ"
@@ -98,6 +101,8 @@ SKIP_TITLE = re.compile(
 BUNSATSU_PRICE = int(os.environ.get("BUNSATSU_PRICE", "99"))
 # ページ数がこれより少ない本は「1話だけの本」とみなして載せない
 MIN_PAGES = int(os.environ.get("MIN_PAGES", "80"))
+# ページ数がこれ以上あると分かっている本は、紙の価格が無くても「ふつうの単行本」とみなす（電子だけで復刊した名作など）
+FULL_PAGES = 120
 
 RESOURCES = [
     "itemInfo.title",
@@ -208,6 +213,8 @@ def accept(p, kind):
         return point_rate(p) >= POINT_RATE
     if kind == "dig":
         return point_rate(p) >= POINT_RATE and any(MANGA_NODE.search(n) for n in p["nodes"])
+    if kind == "wide":
+        return any(MANGA_NODE.search(n) for n in p["nodes"])  # 小説も混ざるので、マンガの分類が付いた本だけ
     return True  # campaign … キャンペーン対象はそのまま候補にする
 
 
@@ -243,7 +250,8 @@ def skip(p, excludes):
         return True
     if str(p["pages"] or "").isdigit() and int(p["pages"]) < MIN_PAGES:
         return True
-    if 0 < p["price"] < BUNSATSU_PRICE and not p["paper_price"]:
+    full = str(p["pages"] or "").isdigit() and int(p["pages"]) >= FULL_PAGES
+    if 0 < p["price"] < BUNSATSU_PRICE and not p["paper_price"] and not full:
         return True
     if priority.is_favorite(p):  # 推しは、出版社ごと外していても残す
         return p["asin"] in excludes
@@ -295,11 +303,20 @@ def main():
             new = run(c["label"], "Featured", 10, "campaign", lo=c["price"] * YEN, hi=c["price"] * YEN)
         elif c["node"]:
             new, start = 0, calls
-            hi = c["max"] * YEN if c["max"] else None
-            for q in dict.fromkeys(CAMPAIGN_QUERIES + [q for q, _ in BIG_QUERIES]):
-                left = CAMPAIGN_CALLS - (calls - start)
+            if c["max"]:
+                top = c["max"]
+                bands = [(top * YEN, top * YEN), ((top - 1) * YEN, (top - 1) * YEN),
+                         (1 * YEN, (top - 2) * YEN), (None, 1)]
+                jobs = [(q, lo, hi, "wide") for q in WIDE_QUERIES for lo, hi in bands]
+                limit = WIDE_CALLS
+            else:
+                jobs = [(q, None, None, "campaign")
+                        for q in dict.fromkeys(CAMPAIGN_QUERIES + [q for q, _ in BIG_QUERIES])]
+                limit = CAMPAIGN_CALLS
+            for q, lo, hi, kind in jobs:
+                left = limit - (calls - start)
                 if left > 0:
-                    new += run(q, "Featured", min(10, left), "campaign", hi=hi, node=c["node"])
+                    new += run(q, "Featured", min(10, left), kind, lo, hi, c["node"])
         else:
             continue
         print(f"キャンペーン「{c['name']}」: 新しく {new} 件（合計 {len(found)} 件）")
@@ -320,10 +337,13 @@ def main():
             break
         node, name, n, words = targets[0]
         done.add(node)
+        print("  深掘りの候補: " + " / ".join(f"{t[1]}({t[0]}) {t[2]}冊" for t in targets[:8]))
         new, node_start = 0, calls
         # まず全部の言葉をおすすめ順で、回数が残っていれば新しい順でも探す
         for sort in ("Featured", "NewestArrivals"):
             for w in words:
+                if calls - node_start >= 20 and new < 5:  # もう新しい本が出ない分類は、早めに切り上げて次へ
+                    break
                 left = min(DIG_MAX_CALLS - (calls - dig_start), DIG_NODE_CALLS - (calls - node_start))
                 if left > 0:
                     new += run(w, sort, min(10, left), "dig", lo=(MAX_PRICE + 1) * YEN, node=node)
