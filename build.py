@@ -110,11 +110,13 @@ def main():
         name, vol = series_of(x["title"])
         key = (name, (x.get("authors") or [""])[0])
         g = groups.setdefault(key, {"name": name, "authors": x.get("authors") or [], "vols": [], "camp": set(),
-                                    "sale": False, "genre": set(), "rank": 1})
+                                    "sale": False, "coupon": 0, "genre": set(), "rank": 1})
         g["rank"] = min(g["rank"], priority.rank(x))
         g["camp"].update(camp)
         g["genre"].update(i for i, name in enumerate(GENRES) if name in (x.get("nodes") or []))
-        g["sale"] = g["sale"] or is_sale(x)
+        coupon = max([campaigns[i]["coupon"] for i in camp], default=0)
+        g["coupon"] = max(g["coupon"], coupon)
+        g["sale"] = g["sale"] or is_sale(x) or coupon > 0
         g["vols"].append({
             "v": vol,
             "t": x["title"],
@@ -173,6 +175,7 @@ def main():
             "osum": sum(v["o"] for v in vols) if all(v["o"] for v in vols) else None,
             "c": sorted(g["camp"]),
             "s": g["sale"],
+            "cp": g["coupon"],
             "r": g["rank"],
             "g": sorted(g["genre"]),
             "t": first,
@@ -242,6 +245,7 @@ def main():
                 f"価格は{data['updated']}時点のものです。")
         lead = (f'<section class="lead"><h2>{html.escape(c["name"])}</h2>'
                 f'<p>{html.escape(until + "開催中・" if until else "")}対象{c["count"]}作品</p>'
+                + (f'<p>Amazonの商品ページでクーポンを適用すると{c["coupon"]}%OFF。表示価格はクーポン使用前です</p>' if c["coupon"] else "") +
                 f'<a href="/">← すべてのセールを見る</a></section>')
         urls.append(write_page(f"c/{c['id']}", page_series, title, desc, lead, preset=i))
 

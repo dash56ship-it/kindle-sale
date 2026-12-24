@@ -87,6 +87,10 @@ CAMPAIGN_CALLS = 120  # 1つのキャンペーンに使うAPIの回数の上限
 # 「100円以下」のように値段の上限があるキャンペーンは、出版社がばらばらで本も多いので、ジャンル × 値段で細かく分けて探す
 WIDE_QUERIES = ["少年マンガ", "青年マンガ", "女性マンガ", "コミック", "マンガ", "1巻"]
 WIDE_CALLS = 300
+# クーポンのセールは全巻対象が多く冊数がとても多いので、人気順に見たあと、1巻・2巻・3巻…と巻数を付けて探す
+COUPON_LABELS = ["少年サンデーコミックス", "ビッグコミックス"]
+COUPON_VOLS = 15
+COUPON_CALLS = 400
 # 1話ずつの「単話」はサイトに載せない
 SKIP_TITLE = re.compile(
     r"^[0-9０-９]+話|[0-9０-９]話[ 　(（]|第[0-9０-９]+話|最終話|話販売|単話|分冊版|話売り|マイクロ"
@@ -349,6 +353,10 @@ def main():
                          (1 * YEN, (top - 2) * YEN)]
                 jobs = [(q, lo, hi, "wide") for q in WIDE_QUERIES for lo, hi in bands]
                 limit = WIDE_CALLS
+            elif c["coupon"]:
+                words = COUPON_LABELS + [f"{q} {v}" for v in range(1, COUPON_VOLS + 1) for q in COUPON_LABELS]
+                jobs = [(q, None, None, "wide") for q in words]
+                limit = COUPON_CALLS
             else:
                 jobs = [(q, None, None, "campaign")
                         for q in dict.fromkeys(CAMPAIGN_QUERIES + [q for q, _ in BIG_QUERIES])]

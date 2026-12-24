@@ -203,7 +203,7 @@ function match(s) {
   if (camp !== null && !s.c.includes(camp)) return false;
   if (camp !== null && filter === "all") return true;
   if (filter === "cheap") return s.min > 0 && s.min <= 110;
-  if (filter === "off") return s.off >= 50;
+  if (filter === "off") return s.off >= 50 || s.cp >= 50;
   if (filter === "pt") return s.ptr >= rate;
   if (filter === "bulk") return s.vols.length >= D.bulk;
   return true;
@@ -223,7 +223,8 @@ function volText(s) {
 
 function card(s) {
   const first = s.vols[0];
-  const badge = s.max === 0 ? '<span class="off free">無料</span>'
+  const badge = s.cp > s.off ? `<span class="off">クーポンで${s.cp}%OFF</span>`
+              : s.max === 0 ? '<span class="off free">無料</span>'
               : s.off > 0 ? `<span class="off">最大${s.off}%OFF</span>` : "";
   const pt = s.ptr >= 20 ? `<span class="ptb">${s.ptr}%還元</span>` : "";
   const cover = s.img ? `<img src="${esc(s.img)}" alt="${esc(s.n)}" loading="lazy">` : `<div class="noimg">${esc(s.n)}</div>`;
@@ -242,6 +243,7 @@ function card(s) {
       <div class="au">${s.a.map(a => `<button type="button" data-au="${esc(a)}">${esc(a)}</button>`).join("・")}</div>
       <div class="vol">${esc(volText(s))}</div>
       <div class="price"><b>${priceText(s)}</b></div>
+      ${s.cp ? '<div class="basis">クーポン使用前の価格。ほかの巻も対象の場合あり</div>' : ""}
       ${basis}
       ${total}
       ${until}
@@ -263,7 +265,7 @@ function render() {
   let list = D.series.filter(s => match(s) && (!q || (s.n + " " + s.a.join(" ")).toLowerCase().includes(q)));
   if (sort === "new") list.sort((a, b) => (b.t > a.t) - (b.t < a.t) || b.vols.length - a.vols.length || a.min - b.min);
   else if (sort === "price") list.sort((a, b) => a.min - b.min);
-  else if (sort === "off") list.sort((a, b) => b.off - a.off);
+  else if (sort === "off") list.sort((a, b) => Math.max(b.off, b.cp) - Math.max(a.off, a.cp));
   else if (sort === "pt") list.sort((a, b) => b.ptr - a.ptr);
   else list.sort((a, b) => b.vols.length - a.vols.length || a.min - b.min);
   /* 少年 → 青年 → 少女 → 女性 → そのほか、の順にまとめる */

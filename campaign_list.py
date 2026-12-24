@@ -14,7 +14,7 @@ def load_campaigns():
             for line in f:
                 if not line.strip() or line.startswith("#"):
                     continue
-                parts = [p.strip() for p in line.split("|")] + ["", "", "", ""]
+                parts = [p.strip() for p in line.split("|")] + ["", "", "", "", ""]
                 name, key, end_s, node = parts[0], parts[1], parts[2], parts[3]
                 if not name or not key:
                     continue
@@ -30,6 +30,7 @@ def load_campaigns():
                     price = int(p)
                 out.append({"name": name, "key": key, "node": node, "label": label, "price": price,
                             "max": int(parts[4]) if parts[4] else None,
+                            "coupon": int(parts[5]) if parts[5] else 0,
                             "end": f"{end.month}/{end.day}" if end and not unsure else ""})
     except FileNotFoundError:
         pass
