@@ -94,6 +94,9 @@ COUPON_CALLS = 400
 # 割引されていない巻や小説も混ざるKADOKAWAのセールは、安い順の値段帯 × レーベルで探す
 OFF_QUERIES = ["角川コミックス・エース", "ドラゴンコミックスエイジ", "電撃コミックスNEXT", "MFC", "MFコミックス",
                "少年マンガ", "青年マンガ", "マンガ"]
+# 出版社がいろいろ混ざるセール用
+MIXED_QUERIES = ["少年マンガ", "青年マンガ", "女性マンガ", "コミック", "ヒーローズコミックス", "ぶんか社コミックス",
+                 "講談社", "ムゲンコミックス"]
 OFF_BANDS = [(1, 110), (111, 340), (341, 550)]
 OFF_CALLS = 250
 # 1話ずつの「単話」はサイトに載せない
@@ -359,7 +362,8 @@ def main():
                 jobs = [(q, lo, hi, "wide") for q in WIDE_QUERIES for lo, hi in bands]
                 limit = WIDE_CALLS
             elif c["off"]:
-                jobs = [(q, lo * YEN, hi * YEN, "wide") for lo, hi in OFF_BANDS for q in OFF_QUERIES]
+                qs = OFF_QUERIES if "カドカワ" in c["key"] else MIXED_QUERIES
+                jobs = [(q, lo * YEN, hi * YEN, "wide") for lo, hi in OFF_BANDS for q in qs]
                 limit = OFF_CALLS
             elif c["coupon"]:
                 words = COUPON_LABELS + [f"{q} {v}" for v in range(1, COUPON_VOLS + 1) for q in COUPON_LABELS]

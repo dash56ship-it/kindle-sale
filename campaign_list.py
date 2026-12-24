@@ -65,6 +65,9 @@ def in_campaign(c, item):
         return False
     if c.get("off"):  # 割引されていない巻も混ざるセール: ○%以上安い本か、110円以下の本だけ
         price, paper = item.get("price") or 0, item.get("paper_price") or 0
-        if not (price <= 110 or (paper and (paper - price) / paper * 100 >= c["off"])):
+        pages = str(item.get("pages") or "")
+        # 紙の価格が無い本は割引率が分からないので、120ページ以上の単行本が400円以下なら割引とみなす
+        cheap_book = not paper and price <= 400 and pages.isdigit() and int(pages) >= 120
+        if not (price <= 110 or cheap_book or (paper and (paper - price) / paper * 100 >= c["off"])):
             return False
     return any(c["key"] in n for n in (item.get("nodes") or []))
