@@ -34,6 +34,7 @@ SHONEN, SEINEN, JOSEI = "2430812051", "2430869051", "2430737051"
 #   (キーワード, ジャンルの分類ID or None)
 BIG_QUERIES = [
     ("ジャンプコミックスDIGITAL", SHONEN), ("ヤングジャンプコミックスDIGITAL", SEINEN),
+    ("マーガレットコミックスDIGITAL", None),
     ("週刊少年マガジンコミックス", None), ("講談社コミックス", SHONEN), ("講談社コミックス", JOSEI),
     ("アフタヌーンコミックス", None), ("モーニングコミックス", None), ("マガジンポケットコミックス", None),
     ("少年サンデーコミックス", None), ("ビッグコミックス", None),
@@ -43,7 +44,7 @@ BIG_QUERIES = [
 ]
 # 小さいレーベル: ざっくり探せば足りる
 SMALL_QUERIES = [
-    "クイーンズコミックスDIGITAL", "BE・LOVEコミックス",
+    "りぼんマスコットコミックスDIGITAL", "クイーンズコミックスDIGITAL", "BE・LOVEコミックス",
     "裏少年サンデーコミックス", "ドラゴンコミックスエイジ", "電撃コミックスNEXT",
     "ビームコミックス", "HARTA COMIX", "IKKI COMIX", "イブニングコミックス", "MFコミックス", "ガンガンコミックスUP!", "ジェッツコミックス", "秋田書店", "ヤングチャンピオン・コミックス",
     "バンチコミックス", "ゼノンコミックス", "バンブーコミックス", "ヤングキングコミックス", "マッグガーデン",
@@ -201,15 +202,31 @@ def load_exclude():
 def is_shojo(p):
     """少女マンガの分類だけが付いた本（少年・青年マンガの分類も付いている本は残す）"""
     nodes = set(p["nodes"])
+    if "コミックスDIGITAL" in p["title"]:  # 集英社の少女マンガ（マーガレット、りぼんなど）は載せる
+        return False
     return bool(nodes & {"少女マンガ", "少女コミック"}) and not nodes & {"少年マンガ", "青年マンガ"}
+
+
+# 小学館の単行本は「作品名（1）」、単話は「作品名 1」「作品名 1/2」のように番号の付け方が違う
+SHOGAKUKAN = re.compile(r"サンデー|ビッグコミックス|IKKI|てんとう虫")
+
+
+def is_shogakukan_episode(p):
+    m = LABEL_IN_TITLE.search(p["title"])
+    if not m or not SHOGAKUKAN.search(m.group(1)) or p["paper_price"]:
+        return False
+    if str(p["pages"] or "").isdigit() and int(p["pages"]) >= FULL_PAGES:
+        return False
+    name = priority.norm(p["title"][:m.start()])
+    return bool(re.search(r"\d(\(\d+\))?$", name))
 
 
 def is_excluded(p, excludes):
     """exclude.txt に当てはまるか（全角・半角、空白などの違いは無視）。推しは、作品名かASINで名指ししたときだけ外す"""
     title = priority.norm(p["title"])
-    # 「単話:作品名」… 「作品名 1(2)」のように番号が2つ付いた単話だけ外す（単行本の「作品名（1）」は残す）
+    # 「単話:作品名」… 「作品名 36」「作品名 1(2)」のように、番号がカッコに入っていない単話だけ外す（単行本の「作品名（1）」は残す）
     episodes = [priority.norm(e.split(":", 1)[1]) for e in excludes if e.startswith("単話:")]
-    if any(re.search(re.escape(w) + r"\d+\(\d+\)", title) for w in episodes):
+    if any(re.search(re.escape(w) + r"\d", title) for w in episodes):
         return True
     words = [priority.norm(e) for e in excludes if not e.startswith("単話:")]
     if priority.is_favorite(p):
@@ -278,7 +295,7 @@ def skip(p, excludes):
     full = str(p["pages"] or "").isdigit() and int(p["pages"]) >= FULL_PAGES
     if 0 < p["price"] < BUNSATSU_PRICE and not p["paper_price"] and not full:
         return True
-    return is_excluded(p, excludes)
+    return is_shogakukan_episode(p) or is_excluded(p, excludes)
 
 
 def load(path, default):

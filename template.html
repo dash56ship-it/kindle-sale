@@ -251,6 +251,12 @@ function card(s) {
   </article>`;
 }
 
+const OTHER = 99;
+function group(s) {
+  if (s.r || !s.g.length) return OTHER;
+  return genre !== null ? genre : s.g[0];
+}
+
 function render() {
   const q = document.getElementById("q").value.trim().toLowerCase();
   const sort = document.getElementById("sort").value;
@@ -260,12 +266,16 @@ function render() {
   else if (sort === "off") list.sort((a, b) => b.off - a.off);
   else if (sort === "pt") list.sort((a, b) => b.ptr - a.ptr);
   else list.sort((a, b) => b.vols.length - a.vols.length || a.min - b.min);
-  list.sort((a, b) => a.r - b.r);
-  const split = list.findIndex(s => s.r);
+  /* 少年 → 青年 → 少女 → 女性 → そのほか、の順にまとめる */
+  list.sort((a, b) => group(a) - group(b));
+  const counts = {};
+  list.forEach(s => counts[group(s)] = (counts[group(s)] || 0) + 1);
+  const heading = (s, i) => Object.keys(counts).length > 1 && (i === 0 || group(list[i - 1]) !== group(s))
+    ? `<h2 class="others">${group(s) === OTHER ? "そのほかの作品" : esc(D.genres[group(s)].name) + "マンガ"}<small>（${counts[group(s)]}作品）</small></h2>` : "";
   document.getElementById("count").textContent = `${list.length}作品`;
   const el = document.getElementById("list");
   if (!list.length) { el.innerHTML = '<div class="empty">見つかりませんでした</div>'; return; }
-  el.innerHTML = list.slice(0, shown).map((s, i) => (i === split && i > 0 ? '<h2 class="others">そのほかの作品</h2>' : "") + card(s)).join("") +
+  el.innerHTML = list.slice(0, shown).map((s, i) => heading(s, i) + card(s)).join("") +
     (list.length > shown ? `<div class="more"><button id="more">もっと見る（残り${list.length - shown}作品）</button></div>` : "");
   const m = document.getElementById("more");
   if (m) m.onclick = () => { shown += PAGE; render(); };
