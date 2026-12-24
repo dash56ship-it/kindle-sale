@@ -52,7 +52,7 @@ def load_seen():
     return None
 
 # ジャンル（Amazonの分類名と同じ名前）
-GENRES = ["少年マンガ", "青年マンガ", "少女マンガ", "女性マンガ"]
+GENRES = ["少年マンガ", "青年マンガ", "女性マンガ"]
 # 同じ作品がたくさん並ぶときの精査: この冊数以上あって、ほとんど（この割合以上）が
 # 「紙の本の価格なし・110円以下」なら、1話ずつ・分冊で売っている本とみなして作品ごと外す
 SCRUTINY_VOLS = 8
@@ -91,7 +91,7 @@ def series_of(title):
 def is_sale(x):
     price, pct, pts = x["price"], x.get("saving_percent") or 0, x.get("points") or 0
     point_rate = (pts * 100 // price) if price else 0
-    return price == 0 or price <= CHEAP_PRICE or pct >= BIG_DISCOUNT or point_rate >= POINT_RATE
+    return price <= CHEAP_PRICE or pct >= BIG_DISCOUNT or point_rate >= POINT_RATE
 
 
 def main():
@@ -229,8 +229,8 @@ def main():
 
     # トップページ
     sale_count = sum(1 for x in series if x["s"])
-    urls = [write_page("", series, f"{SITE_NAME}｜Kindleマンガのセール・無料まとめ",
-                       f"Kindleマンガのセール・無料・ポイント還元を1日2回自動でまとめています。"
+    urls = [write_page("", series, f"{SITE_NAME}｜Kindleマンガのセールまとめ",
+                       f"Kindleマンガのセール・ポイント還元を1日2回自動でまとめています。"
                        f"今セール中の作品は{sale_count}作品（{data['updated']}時点）。", "")]
 
     # キャンペーンごとのページ（検索で「〇〇セール 対象作品」と探す人向け）

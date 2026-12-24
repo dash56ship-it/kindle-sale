@@ -28,24 +28,23 @@ from amazon_api import MARKETPLACE, env, get_token
 SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
 JST = timezone(timedelta(hours=9))
 # ジャンルの分類ID（同じキーワードでも、ジャンルで分けると別の100冊が返ってくる）
-SHONEN, SEINEN, SHOJO, JOSEI = "2430812051", "2430869051", "2430765051", "2430737051"
+SHONEN, SEINEN, JOSEI = "2430812051", "2430869051", "2430737051"
 
 # 大きいレーベル: セール中の本が多くて100冊の枠に収まらないので、値段・並び順で細かく分けて探す
 #   (キーワード, ジャンルの分類ID or None)
 BIG_QUERIES = [
     ("ジャンプコミックスDIGITAL", SHONEN), ("ヤングジャンプコミックスDIGITAL", SEINEN),
-    ("マーガレットコミックスDIGITAL", None),
     ("週刊少年マガジンコミックス", None), ("講談社コミックス", SHONEN), ("講談社コミックス", JOSEI),
     ("アフタヌーンコミックス", None), ("モーニングコミックス", None), ("マガジンポケットコミックス", None),
-    ("少年サンデーコミックス", None), ("ビッグコミックス", None), ("フラワーコミックス", None),
+    ("少年サンデーコミックス", None), ("ビッグコミックス", None),
     ("角川コミックス・エース", None), ("ヤングマガジンコミックス", None), ("ガンガンコミックス", None),
-    ("ヤングアニマルコミックス", None), ("花とゆめコミックス", None), ("少年チャンピオン・コミックス", None),
+    ("ヤングアニマルコミックス", None), ("少年チャンピオン・コミックス", None),
     ("アクションコミックス", None),
 ]
 # 小さいレーベル: ざっくり探せば足りる
 SMALL_QUERIES = [
-    "りぼんマスコットコミックスDIGITAL", "クイーンズコミックスDIGITAL", "デザートコミックス", "BE・LOVEコミックス",
-    "裏少年サンデーコミックス", "ちゃおコミックス", "ドラゴンコミックスエイジ", "電撃コミックスNEXT",
+    "クイーンズコミックスDIGITAL", "BE・LOVEコミックス",
+    "裏少年サンデーコミックス", "ドラゴンコミックスエイジ", "電撃コミックスNEXT",
     "ビームコミックス", "HARTA COMIX", "IKKI COMIX", "イブニングコミックス", "MFコミックス", "ガンガンコミックスUP!", "ジェッツコミックス", "秋田書店", "ヤングチャンピオン・コミックス",
     "バンチコミックス", "ゼノンコミックス", "バンブーコミックス", "ヤングキングコミックス", "マッグガーデン",
     "朝日コミックス", "一迅社",
@@ -63,12 +62,10 @@ BIG_PASSES = (
     [(sort, p * YEN, p * YEN, 10, "cheap") for p in SALE_PRICES for sort in ("Featured", "NewestArrivals")]
     + [("Featured", 1 * YEN, 98 * YEN, 10, "cheap"),
        ("Featured", 111 * YEN, MAX_PRICE * YEN, 10, "cheap"),
-       ("Featured", None, 1, 3, "cheap"),
        ("Featured", (MAX_PRICE + 1) * YEN, None, 6, "point")]
 )
 SMALL_PASSES = [
     ("Featured", 1 * YEN, MAX_PRICE * YEN, 10, "cheap"),
-    ("Featured", None, 1, 3, "cheap"),
     ("Featured", (MAX_PRICE + 1) * YEN, None, 6, "point"),
 ]
 # 1回の更新でAPIを使う回数の上限（使いすぎて断られないためのブレーキ）
@@ -87,7 +84,7 @@ CAMPAIGN_QUERIES = ["コミック", "マンガ", "ジャンプコミックスDIG
                     "ヤングジャンプコミックスDIGITAL", "角川コミックス・エース"]
 CAMPAIGN_CALLS = 120  # 1つのキャンペーンに使うAPIの回数の上限
 # 「100円以下」のように値段の上限があるキャンペーンは、出版社がばらばらで本も多いので、ジャンル × 値段で細かく分けて探す
-WIDE_QUERIES = ["少年マンガ", "青年マンガ", "少女マンガ", "女性マンガ", "コミック", "マンガ", "1巻"]
+WIDE_QUERIES = ["少年マンガ", "青年マンガ", "女性マンガ", "コミック", "マンガ", "1巻"]
 WIDE_CALLS = 300
 # 1話ずつの「単話」はサイトに載せない
 SKIP_TITLE = re.compile(
@@ -201,6 +198,23 @@ def load_exclude():
         return []
 
 
+def is_shojo(p):
+    """少女マンガの分類だけが付いた本（少年・青年マンガの分類も付いている本は残す）"""
+    nodes = set(p["nodes"])
+    return bool(nodes & {"少女マンガ", "少女コミック"}) and not nodes & {"少年マンガ", "青年マンガ"}
+
+
+def is_excluded(p, excludes):
+    """exclude.txt に当てはまるか（全角・半角、空白などの違いは無視）。推しは、作品名かASINで名指ししたときだけ外す"""
+    words = [priority.norm(e) for e in excludes]
+    title = priority.norm(p["title"])
+    if priority.is_favorite(p):
+        title = priority.norm(LABEL_IN_TITLE.sub("", p["title"]))
+        return p["asin"] in excludes or any(w in title for w in words)
+    authors = "|".join(priority.norm(a) for a in p["authors"])
+    return p["asin"] in excludes or any(w in title or w in authors for w in words)
+
+
 def point_rate(p):
     return (p["points"] or 0) * 100 // p["price"] if p["price"] else 0
 
@@ -246,6 +260,10 @@ def dig_targets(seen, done):
 
 def skip(p, excludes):
     """載せない本ならTrue"""
+    if p["price"] == 0:  # 無料の本は載せない
+        return True
+    if is_shojo(p) and not priority.is_favorite(p):  # 少女マンガは、priority.txt の[推し]に書いたものだけ載せる
+        return True
     if SKIP_TITLE.search(p["title"]):
         return True
     # Amazonのデータには、ふつうの単行本なのに「1ページ」と登録されている本が多い。
@@ -256,9 +274,7 @@ def skip(p, excludes):
     full = str(p["pages"] or "").isdigit() and int(p["pages"]) >= FULL_PAGES
     if 0 < p["price"] < BUNSATSU_PRICE and not p["paper_price"] and not full:
         return True
-    if priority.is_favorite(p):  # 推しは、出版社ごと外していても残す
-        return p["asin"] in excludes
-    return any(e == p["asin"] or e in p["title"] for e in excludes)
+    return is_excluded(p, excludes)
 
 
 def load(path, default):
@@ -309,7 +325,7 @@ def main():
             if c["max"]:
                 top = c["max"]
                 bands = [(top * YEN, top * YEN), ((top - 1) * YEN, (top - 1) * YEN),
-                         (1 * YEN, (top - 2) * YEN), (None, 1)]
+                         (1 * YEN, (top - 2) * YEN)]
                 jobs = [(q, lo, hi, "wide") for q in WIDE_QUERIES for lo, hi in bands]
                 limit = WIDE_CALLS
             else:

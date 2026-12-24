@@ -11,7 +11,7 @@
 <meta property="og:title" content="__TITLE__">
 <meta property="og:description" content="__DESCRIPTION__">
 <meta property="og:url" content="__PAGE_URL__">
-<meta property="og:image" content="__SITE_URL__/ogp-v2.png">
+<meta property="og:image" content="__SITE_URL__/ogp-v3.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ja_JP">
@@ -144,7 +144,6 @@ __LEAD__
 
 <nav id="tabs">
   <button data-f="all" class="on">全セール</button>
-  <button data-f="free">無料</button>
   <button data-f="cheap">110円以下</button>
   <button data-f="off">50%OFF以上</button>
   <button data-f="pt">ポイント還元</button>
@@ -203,7 +202,6 @@ function match(s) {
   if (camp === null && !s.s) return false;
   if (camp !== null && !s.c.includes(camp)) return false;
   if (camp !== null && filter === "all") return true;
-  if (filter === "free") return s.min === 0;
   if (filter === "cheap") return s.min > 0 && s.min <= 110;
   if (filter === "off") return s.off >= 50;
   if (filter === "pt") return s.ptr >= rate;
@@ -276,7 +274,6 @@ function render() {
 
 /* ---- 選んでいる状態をURLに入れて、そのまま共有できるようにする ---- */
 const TAB_TEXT = {
-  free: "無料で読めるKindleマンガまとめ",
   cheap: "110円以下のKindleマンガセールまとめ",
   off: "50%OFF以上のKindleマンガセールまとめ",
   bulk: "まとめ買いがお得なKindleマンガセール",
@@ -304,7 +301,7 @@ function shareText(count) {
   } else if (TAB_TEXT[filter]) {
     t = `${TAB_TEXT[filter]}（${count}作品）`;
   } else {
-    t = `Kindleマンガのセール・無料・ポイント還元まとめ（${count}作品）`;
+    t = `Kindleマンガのセール・ポイント還元まとめ（${count}作品）`;
   }
   const q = document.getElementById("q").value.trim();
   if (q) t = `「${q}」の${t}`;
