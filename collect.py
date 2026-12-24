@@ -248,8 +248,11 @@ def skip(p, excludes):
     """載せない本ならTrue"""
     if SKIP_TITLE.search(p["title"]):
         return True
+    # Amazonのデータには、ふつうの単行本なのに「1ページ」と登録されている本が多い。
+    # 紙の価格があるのに極端に少ないときは、登録ミスとみなしてページ数は見ない
     if str(p["pages"] or "").isdigit() and int(p["pages"]) < MIN_PAGES:
-        return True
+        if not (p["paper_price"] and int(p["pages"]) <= 5):
+            return True
     full = str(p["pages"] or "").isdigit() and int(p["pages"]) >= FULL_PAGES
     if 0 < p["price"] < BUNSATSU_PRICE and not p["paper_price"] and not full:
         return True
