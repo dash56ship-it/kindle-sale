@@ -3,7 +3,7 @@
 入力: ASIN（スペース区切り） … その本の分類を全部表示
       ? 言葉               … その言葉で検索し、名前に「日替」「セール」「Deal」を含む分類を表示
       node 分類ID          … その分類に入っている本を表示
-      hits 分類ID 最高価格 言葉 / 言葉 ... … その分類の中で、言葉ごとのヒット数と、紙の価格・ページ数の有無を表示
+      hits 分類ID(0=全体) 最高価格(0=なし) 言葉 / 言葉 ... … その分類の中で、言葉ごとのヒット数と、紙の価格・ページ数の有無を表示
       pt 条件 / 条件 ...    … 条件ごとに30冊見て、20%以上還元の割合と、還元本に多い分類を表示
                               条件は「言葉」か「@分類ID 言葉」。例: pt アクションコミックス / @3085855051 コミック
 """
@@ -90,8 +90,8 @@ elif args[0] == "hits":
     known = set()
     for q in " ".join(args[3:]).split("/"):
         q = q.strip()
-        items = call(SEARCH_URL, browseNodeId=args[1], searchIndex="KindleStore", itemCount=10, keywords=q,
-                     sortBy="Featured", **({"maxPrice": int(args[2]) * 100} if args[2] != "0" else {}))
+        items = call(SEARCH_URL, searchIndex="KindleStore", itemCount=10, keywords=q, sortBy="Featured",
+                     **({"browseNodeId": args[1]} if args[1] != "0" else {}), **({"maxPrice": int(args[2]) * 100} if args[2] != "0" else {}))
         new = [i for i in items if i.get("asin") not in known]
         known.update(i.get("asin") for i in items)
         print(f"【{q}】 1ページ目 {len(items)}冊（初めて見た本 {len(new)}冊）")
@@ -102,6 +102,7 @@ elif args[0] == "hits":
             pages = ((info.get("contentInfo") or {}).get("pagesCount") or {}).get("displayValue")
             print(f"  {(pr.get('money') or {}).get('amount')}円 紙{((pr.get('savingBasis') or {}).get('money') or {}).get('amount')}"
                   f" {pages}p {pt}pt {(info.get('title') or {}).get('displayValue')}"[:110])
+            print("      分類: " + " / ".join(n.get("displayName") or "" for n in nodes(it))[:200])
 elif args[0] == "node":
     for it in call(SEARCH_URL, browseNodeId=args[1], searchIndex="KindleStore", itemCount=10,
                    **({"keywords": " ".join(args[2:])} if len(args) > 2 else {})):
