@@ -206,8 +206,12 @@ def is_shojo(p):
 
 def is_excluded(p, excludes):
     """exclude.txt に当てはまるか（全角・半角、空白などの違いは無視）。推しは、作品名かASINで名指ししたときだけ外す"""
-    words = [priority.norm(e) for e in excludes]
     title = priority.norm(p["title"])
+    # 「単話:作品名」… 「作品名 1(2)」のように番号が2つ付いた単話だけ外す（単行本の「作品名（1）」は残す）
+    episodes = [priority.norm(e.split(":", 1)[1]) for e in excludes if e.startswith("単話:")]
+    if any(re.search(re.escape(w) + r"\d+\(\d+\)", title) for w in episodes):
+        return True
+    words = [priority.norm(e) for e in excludes if not e.startswith("単話:")]
     if priority.is_favorite(p):
         title = priority.norm(LABEL_IN_TITLE.sub("", p["title"]))
         return p["asin"] in excludes or any(w in title for w in words)
