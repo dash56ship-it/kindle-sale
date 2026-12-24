@@ -3,6 +3,7 @@
 入力: ASIN（スペース区切り） … その本の分類を全部表示
       ? 言葉               … その言葉で検索し、名前に「日替」「セール」「Deal」を含む分類を表示
       node 分類ID          … その分類に入っている本を表示
+      hits 分類ID 最高価格 言葉 / 言葉 ... … その分類の中で、言葉ごとのヒット数と、紙の価格・ページ数の有無を表示
       pt 条件 / 条件 ...    … 条件ごとに30冊見て、20%以上還元の割合と、還元本に多い分類を表示
                               条件は「言葉」か「@分類ID 言葉」。例: pt アクションコミックス / @3085855051 コミック
 """
@@ -84,6 +85,23 @@ elif args[0] == "pt":
     print(f"還元本 {nh}冊 / そのほか {nl}冊")
     for k, c in sorted(high.items(), key=lambda x: -(x[1] / max(nh, 1) - low[x[0]] / max(nl, 1)))[:25]:
         print(f"   還元本{c}/{nh} ほか{low[k]}/{nl}  {k[0]}  {k[1]}")
+elif args[0] == "hits":
+    BASE["resources"] = BASE["resources"] + ["itemInfo.contentInfo"]
+    known = set()
+    for q in " ".join(args[3:]).split("/"):
+        q = q.strip()
+        items = call(SEARCH_URL, browseNodeId=args[1], searchIndex="KindleStore", itemCount=10, keywords=q,
+                     sortBy="Featured", **({"maxPrice": int(args[2]) * 100} if args[2] != "0" else {}))
+        new = [i for i in items if i.get("asin") not in known]
+        known.update(i.get("asin") for i in items)
+        print(f"【{q}】 1ページ目 {len(items)}冊（初めて見た本 {len(new)}冊）")
+        for it in new:
+            l = ((it.get("offersV2") or {}).get("listings") or [{}])[0]
+            pr, pt = l.get("price") or {}, (l.get("loyaltyPoints") or {}).get("points")
+            info = it.get("itemInfo") or {}
+            pages = ((info.get("contentInfo") or {}).get("pagesCount") or {}).get("displayValue")
+            print(f"  {(pr.get('money') or {}).get('amount')}円 紙{((pr.get('savingBasis') or {}).get('money') or {}).get('amount')}"
+                  f" {pages}p {pt}pt {(info.get('title') or {}).get('displayValue')}"[:110])
 elif args[0] == "node":
     for it in call(SEARCH_URL, browseNodeId=args[1], searchIndex="KindleStore", itemCount=10,
                    **({"keywords": " ".join(args[2:])} if len(args) > 2 else {})):
