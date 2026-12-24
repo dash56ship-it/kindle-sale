@@ -103,6 +103,15 @@ elif args[0] == "hits":
             print(f"  {(pr.get('money') or {}).get('amount')}円 紙{((pr.get('savingBasis') or {}).get('money') or {}).get('amount')}"
                   f" {pages}p {pt}pt {(info.get('title') or {}).get('displayValue')}"[:110])
             print("      分類: " + " / ".join(n.get("displayName") or "" for n in nodes(it))[:200])
+elif args[0] == "names":
+    # names 言葉 / 言葉 ... … 言葉ごとに10冊見て、付いている分類を多い順に表示（新しいセールの分類ID探し用）
+    count, total = Counter(), 0
+    for q in " ".join(args[1:]).split("/"):
+        for it in call(SEARCH_URL, keywords=q.strip(), searchIndex="KindleStore", itemCount=10, sortBy="Featured"):
+            print(line(it)[:90]); total += 1
+            count.update({(n.get("id"), n.get("displayName")) for n in nodes(it)})
+    for (i, name), c in count.most_common(120):
+        print(f"   分類 {c}/{total}  {i}  {name}")
 elif args[0] == "node":
     for it in call(SEARCH_URL, browseNodeId=args[1], searchIndex="KindleStore", itemCount=10,
                    **({"keywords": " ".join(args[2:])} if len(args) > 2 else {})):
