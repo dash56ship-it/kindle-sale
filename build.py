@@ -94,6 +94,30 @@ def is_sale(x):
     return price <= CHEAP_PRICE or pct >= BIG_DISCOUNT or point_rate >= POINT_RATE
 
 
+# Kindle+のキャンペーンページ。リンクはアソシエイトの公式ツールで作ったもの（tag= 入り）に差し替えてもよい
+KU_LINK = "https://www.amazon.co.jp/kindle-dbs/hz/subscribe/ku/"
+KU_END = "2027-01-04"
+
+
+def write_kindle_plus(tag, urls):
+    """終了日までは案内を、過ぎたらトップページへ送るだけのページを作る"""
+    out = os.path.join(OUT_DIR, "kindle-plus")
+    os.makedirs(out, exist_ok=True)
+    if datetime.now(JST).strftime("%Y-%m-%d") <= KU_END:
+        link = KU_LINK
+        if tag and "tag=" not in link:
+            link += ("&" if "?" in link else "?") + "tag=" + quote(tag)
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kindle_plus.html"), encoding="utf-8") as f:
+            page = f.read().replace("__LINK__", html.escape(link))
+        urls.append(SITE_URL + "/kindle-plus/")
+    else:
+        page = ('<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="robots" content="noindex">'
+                '<meta name="viewport" content="width=device-width, initial-scale=1"><title>キャンペーンは終了しました</title></head>'
+                '<body><p>このキャンペーンは終了しました。</p><p><a href="/">セール中のマンガを見る</a></p></body></html>')
+    with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
+        f.write(page)
+
+
 def main():
     try:
         with open(DATA, encoding="utf-8") as f:
@@ -197,6 +221,11 @@ def main():
     tag = os.environ.get("PARTNER_TAG", "").strip()
     banners = ""
     for b in load_banners():
+        if b["url"].startswith("/"):  # サイトの中のページへの案内
+            banners += (f'<a class="banner" href="{html.escape(b["url"])}">'
+                        f'<b>{html.escape(b["name"] + (f"（{b['end']}まで）" if b["end"] else ""))}</b>'
+                        f'<span>{html.escape(b["text"])}</span></a>')
+            continue
         url = b["url"] + (("&" if "?" in b["url"] else "?") + "tag=" + quote(tag) if tag else "")
         until = f"（{b['end']}まで）" if b["end"] else ""
         banners += (f'<a class="banner" href="{html.escape(url)}" target="_blank" rel="nofollow sponsored noopener">'
@@ -250,6 +279,7 @@ def main():
         urls.append(write_page(f"c/{c['id']}", page_series, title, desc, lead, preset=i))
 
     urls.append(SITE_URL + "/about/")
+    write_kindle_plus(tag, urls)
     # 検索エンジン向けのサイトの地図
     today = datetime.now(JST).strftime("%Y-%m-%d")
     with open(os.path.join(OUT_DIR, "sitemap.xml"), "w", encoding="utf-8") as f:
