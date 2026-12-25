@@ -22,7 +22,8 @@ from collections import Counter
 import requests
 
 import priority
-from campaign_list import load_campaigns
+from build import series_of
+from campaign_list import in_campaign, load_campaigns
 from amazon_api import MARKETPLACE, env, get_token
 
 SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
@@ -70,13 +71,13 @@ SMALL_PASSES = [
     ("Featured", (MAX_PRICE + 1) * YEN, None, 6, "point"),
 ]
 # 1回の更新でAPIを使う回数の上限（使いすぎて断られないためのブレーキ）
-MAX_CALLS = int(os.environ.get("MAX_CALLS", "2800"))
+MAX_CALLS = int(os.environ.get("MAX_CALLS", "3200"))
 calls = 0
 # 還元セールの深掘り: 還元が多い本ばかり集まっている分類を自動で見つけて、そこを集中的に探す
 DIG_MIN_BOOKS = 4      # 還元の多い本がこの冊数以上入っている分類で、
 DIG_PRECISION = 0.6    # 見かけた本のうち、この割合以上が高還元なら深掘りする
 DIG_MAX_NODES = 6      # 深掘りする分類の数
-DIG_MAX_CALLS = int(os.environ.get("DIG_MAX_CALLS", "400"))  # 深掘りに使うAPIの回数の上限
+DIG_MAX_CALLS = int(os.environ.get("DIG_MAX_CALLS", "250"))  # 深掘りに使うAPIの回数の上限
 DIG_NODE_CALLS = 100   # 1つの分類に使う回数の上限（1か所で使い切らず、ほかの還元セールも拾うため）
 # マンガの分類名（「青年マンガ」「少女コミック」など）。深掘りでは小説なども混ざるので、これが付いた本だけ拾う
 MANGA_NODE = re.compile(r"(マンガ|漫画|コミック|コミックス)$")
@@ -87,18 +88,19 @@ CAMPAIGN_CALLS = 120  # 1つのキャンペーンに使うAPIの回数の上限
 # 「100円以下」のように値段の上限があるキャンペーンは、出版社がばらばらで本も多いので、ジャンル × 値段で細かく分けて探す
 WIDE_QUERIES = ["少年マンガ", "青年マンガ", "女性マンガ", "コミック", "マンガ", "1巻"]
 WIDE_CALLS = 300
-# クーポンのセールは全巻対象が多く冊数がとても多いので、人気順に見たあと、1巻・2巻・3巻…と巻数を付けて探す
-COUPON_LABELS = ["少年サンデーコミックス", "ビッグコミックス"]
-COUPON_VOLS = 15
-COUPON_CALLS = 400
+# クーポンのセールは冊数がとても多いので、まず1巻を中心に「どの作品が対象か」だけ調べる。残りの巻は complete_series でそろえる
+COUPON_LABELS = ["少年サンデーコミックス", "ビッグコミックス", "裏少年サンデーコミックス", "ゲッサン少年サンデーコミックス",
+                 "ビッグコミックススペシャル", "マンガワンコミックス"]
+COUPON_CALLS = 200
 # 割引されていない巻や小説も混ざるKADOKAWAのセールは、安い順の値段帯 × レーベルで探す
 OFF_QUERIES = ["角川コミックス・エース", "ドラゴンコミックスエイジ", "電撃コミックスNEXT", "MFC", "MFコミックス",
                "少年マンガ", "青年マンガ", "マンガ"]
 # 出版社がいろいろ混ざるセール用
 MIXED_QUERIES = ["少年マンガ", "青年マンガ", "女性マンガ", "コミック", "ヒーローズコミックス", "ぶんか社コミックス",
                  "講談社", "ムゲンコミックス"]
-OFF_BANDS = [(1, 110), (111, 340), (341, 550)]
-OFF_CALLS = 250
+OFF_BANDS = [(1, 110), (111, 340), (341, 550)]  # 最後の値段は OFF_MAX とそろえる
+OFF_CALLS = 150
+OFF_MAX = 550
 # 1話ずつの「単話」はサイトに載せない
 SKIP_TITLE = re.compile(
     r"^[0-9０-９]+話|[0-9０-９]話[ 　(（]|第[0-9０-９]+話|最終話|話販売|単話|分冊版|話売り|マイクロ"
@@ -310,6 +312,40 @@ def dig_targets(seen, done):
     return out
 
 
+def series_key(p):
+    return series_of(p["title"])[0], (p["authors"] or [""])[0]
+
+
+def incomplete_series(found, campaigns):
+    """巻が抜けていそうな作品を、先にそろえたい順に返す: [(作品のキー, 探し方), ...]
+    探し方は (種類, 最低価格, 最高価格, 分類ID)"""
+    groups = {}
+    for p in found.values():
+        groups.setdefault(series_key(p), []).append(p)
+    tasks = []
+    for order, (key, vols) in enumerate(groups.items()):
+        camps = [c for c in campaigns if c["node"] and any(in_campaign(c, p) for p in vols)]
+        coupon = next((c for c in camps if c["coupon"]), None)
+        c = coupon or (camps[0] if camps else None)
+        nums = {v for v in (series_of(p["title"])[1] for p in vols) if v is not None}
+        gap = bool(nums) and (len(nums) < 3 or len(nums) < max(nums))
+        if not (gap or (coupon and nums)):
+            continue
+        if coupon:
+            how = ("wide", None, None, c["node"])
+        elif c and c["off"]:
+            how = ("wide", 1 * YEN, OFF_MAX * YEN, c["node"])
+        elif c:
+            how = ("campaign", 1 * YEN, c["max"] * YEN if c["max"] else None, c["node"])
+        elif any(p["price"] <= MAX_PRICE for p in vols):
+            how = ("cheap", 1 * YEN, MAX_PRICE * YEN, None)
+        else:
+            how = ("dig", (MAX_PRICE + 1) * YEN, None, None)
+        back = min(priority.rank(p) for p in vols)  # メインのレーベルと推しを先に
+        tasks.append(((back, 0 if coupon else 1, order), key, how))
+    return [(key, how) for _, key, how in sorted(tasks, key=lambda t: t[0])]
+
+
 def skip(p, excludes):
     """載せない本ならTrue"""
     if p["price"] == 0:  # 無料の本は載せない
@@ -385,7 +421,7 @@ def main():
                 jobs = [(q, lo * YEN, hi * YEN, "wide") for lo, hi in OFF_BANDS for q in qs]
                 limit = OFF_CALLS
             elif c["coupon"]:
-                words = COUPON_LABELS + [f"{q} {v}" for v in range(1, COUPON_VOLS + 1) for q in COUPON_LABELS]
+                words = [w for q in COUPON_LABELS for w in (f"{q} 1", q)] + [f"{q} {v}" for v in (2, 3) for q in COUPON_LABELS]
                 jobs = [(q, None, None, "wide") for q in words]
                 limit = COUPON_CALLS
             else:
@@ -427,6 +463,29 @@ def main():
                 if left > 0:
                     new += run(w, sort, min(10, left), "dig", lo=(MAX_PRICE + 1) * YEN, node=node)
         print(f"還元の深掘り「{name}」({node}): 新しく {new} 件")
+    # 巻の抜けをそろえる（作品名で探し直す）
+    start, tasks = calls, incomplete_series(found, load_campaigns())
+    added = checked = 0
+    for key, (kind, lo, hi, node) in tasks:
+        if calls >= MAX_CALLS:
+            break
+        checked += 1
+        word = re.sub(r"[（）()【】\[\]「」『』]", " ", key[0]).strip()
+        for page in range(1, 11):
+            items = search(token, tag, word, page, "Featured", lo, hi, node) or []
+            time.sleep(1.1)
+            same = 0
+            for p in filter(None, map(pick, items)):
+                if series_key(p) != key:
+                    continue
+                same += 1
+                if p["asin"] not in found and accept(p, kind) and not skip(p, excludes):
+                    found[p["asin"]] = p
+                    added += 1
+            if len(items) < 10 or not same:
+                break
+    print(f"巻の抜けをそろえた作品: {checked} / {len(tasks)} 作品、{added} 冊追加（{calls - start} 回）")
+
     not_manga = [p["title"] for a, p in seen.items() if a not in found and point_rate(p) >= POINT_RATE
                  and not any(MANGA_NODE.search(n) for n in p["nodes"])]
     print(f"マンガではないとみて外した還元本: {len(not_manga)} 冊 例: {not_manga[:8]}")
@@ -447,7 +506,7 @@ def main():
     print(f"ポイント{POINT_RATE}%以上還元: {pt} 件（50%以上 {sum(1 for x in items if point_rate(x) >= 50)} 件）")
     with_pages = sum(1 for x in items if x.get("pages"))
     print(f"ページ数が分かった本: {with_pages} / {len(items)}")
-    for w in os.environ.get("WATCH", "プラチナエンド ショーハショーテン").split():
+    for w in os.environ.get("WATCH", "プラチナエンド ショーハショーテン 2nd フリーレン からくりサーカス").split():
         print(f"確認用「{w}」: {sum(1 for x in items if w in x['title'])} 冊")
     print(f"\n=== 完了: {len(items)} 件（110円以下 {cheap} 件 / 無料 {free} 件） ===")
     for x in [i for i in items if i["price"] > 0][:20]:

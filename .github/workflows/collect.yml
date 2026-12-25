@@ -40,9 +40,9 @@ jobs:
             echo "$SKIP_UNTIL までお休み中"
             echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          read -r last sha <<< "$(gh run list -R "$GITHUB_REPOSITORY" -w collect.yml -s success -L 1 --json createdAt,headSha -q '.[0] | "\(.createdAt) \(.headSha)"')"
-          # 直近3時間以内に、今と同じ中身（プログラム）で更新できていればお休み。中身が変わっていたら更新する
-          if [ -n "$last" ] && [ "$sha" = "$GITHUB_SHA" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 10800 ]; then
+          last="$(gh run list -R "$GITHUB_REPOSITORY" -w collect.yml -s success -L 1 --json createdAt -q '.[0].createdAt')"
+          # 直近3時間以内に更新できていればお休み（1回の更新でAPIをたくさん使うので、1日2回におさえる）
+          if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 10800 ]; then
             echo "直近3時間以内（$last）に更新済みなので、今回はお休み"
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
