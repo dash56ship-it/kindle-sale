@@ -95,7 +95,7 @@ def is_sale(x):
 
 
 # Kindle+のキャンペーンページ。リンクはアソシエイトの公式ツールで作ったもの（tag= 入り）に差し替えてもよい
-KU_LINK = "https://www.amazon.co.jp/kindle-dbs/hz/subscribe/ku/"
+KU_LINK = "https://www.amazon.co.jp/kindle-dbs/hz/subscribe/ku?&linkCode=sl2&tag=12020507-22&linkId=b4c588a706b19cd7c45feba477a44bc1&ref_=as_li_ss_tl"
 KU_END = "2027-01-04"
 
 
