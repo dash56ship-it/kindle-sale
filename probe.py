@@ -103,6 +103,19 @@ elif args[0] == "hits":
             print(f"  {(pr.get('money') or {}).get('amount')}円 紙{((pr.get('savingBasis') or {}).get('money') or {}).get('amount')}"
                   f" {pages}p {pt}pt {(info.get('title') or {}).get('displayValue')}"[:110])
             print("      分類: " + " / ".join(n.get("displayName") or "" for n in nodes(it))[:200])
+elif args[0] == "vols":
+    # vols 分類ID(0=全体) 作品名 / 作品名 … その作品の本を最後のページまで見て、巻ごとの値段とページ数を表示
+    for q in " ".join(args[2:]).split("/"):
+        got = {}
+        for page in range(1, 11):
+            items = call(SEARCH_URL, searchIndex="KindleStore", itemCount=10, itemPage=page, keywords=q.strip(), sortBy="Featured",
+                         **({"browseNodeId": args[1]} if args[1] != "0" else {}))
+            got.update({i.get("asin"): i for i in items})
+            if len(items) < 10:
+                break
+        print(f"【{q.strip()}】 {page}ページ {len(got)}冊")
+        for t in sorted(f"{((it.get('itemInfo') or {}).get('title') or {}).get('displayValue')}" for it in got.values()):
+            print("  ・" + t[:80])
 elif args[0] == "names":
     # names 言葉 / 言葉 ... … 言葉ごとに10冊見て、付いている分類を多い順に表示（新しいセールの分類ID探し用）
     count, total = Counter(), 0
