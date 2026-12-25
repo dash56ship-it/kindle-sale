@@ -73,6 +73,9 @@ SMALL_PASSES = [
 # 1回の更新でAPIを使う回数の上限（使いすぎて断られないためのブレーキ）
 MAX_CALLS = int(os.environ.get("MAX_CALLS", "3200"))
 calls = 0
+# 「使いすぎ」の返事（429）がこの回数続いたら、その日の枠が無くなったとみなして、そこまでに集めた分でページを作る
+BLOCKED_STOP = 5
+blocked = 0
 # 還元セールの深掘り: 還元が多い本ばかり集まっている分類を自動で見つけて、そこを集中的に探す
 DIG_MIN_BOOKS = 4      # 還元の多い本がこの冊数以上入っている分類で、
 DIG_PRECISION = 0.6    # 見かけた本のうち、この割合以上が高還元なら深掘りする
@@ -147,8 +150,8 @@ def fresh_token(token, force=False):
 
 
 def search(token, partner_tag, keywords, page, sort, min_price=None, max_price=None, node=None):
-    global calls
-    if calls >= MAX_CALLS:
+    global calls, blocked
+    if calls >= MAX_CALLS or blocked >= BLOCKED_STOP:
         return None
     calls += 1
     body = {
@@ -180,6 +183,12 @@ def search(token, partner_tag, keywords, page, sort, min_price=None, max_price=N
             fresh_token(token, force=True)
             continue
         break
+    if res.status_code == 429:
+        blocked += 1
+        if blocked == BLOCKED_STOP:
+            print(f"★APIの枠を使い切ったようです（{calls}回目）。ここまでに集めた分でページを作ります")
+    else:
+        blocked = 0
     if res.status_code != 200:
         print(f"  [{keywords} p{page}] エラー {res.status_code}: {res.text[:200]}")
         return None
@@ -467,7 +476,7 @@ def main():
     start, tasks = calls, incomplete_series(found, load_campaigns())
     added = checked = 0
     for key, (kind, lo, hi, node) in tasks:
-        if calls >= MAX_CALLS:
+        if calls >= MAX_CALLS or blocked >= BLOCKED_STOP:
             break
         checked += 1
         word = re.sub(r"[（）()【】\[\]「」『』]", " ", key[0]).strip()
