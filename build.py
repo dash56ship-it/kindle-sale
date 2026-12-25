@@ -134,7 +134,8 @@ def main():
         name, vol = series_of(x["title"])
         key = (name, (x.get("authors") or [""])[0])
         g = groups.setdefault(key, {"name": name, "authors": x.get("authors") or [], "vols": [], "camp": set(),
-                                    "sale": False, "coupon": 0, "genre": set(), "rank": 1})
+                                    "sale": False, "coupon": 0, "genre": set(), "rank": 1, "fav": False})
+        g["fav"] = g["fav"] or priority.is_favorite(x)
         g["rank"] = min(g["rank"], priority.rank(x))
         g["camp"].update(camp)
         g["genre"].update(i for i, name in enumerate(GENRES) if name in (x.get("nodes") or []))
@@ -157,6 +158,8 @@ def main():
     for key_ in list(groups):
         vols = groups[key_]["vols"]
         if len(vols) >= SCRUTINY_VOLS:
+            if groups[key_]["fav"]:  # 推しの作者・作品は、電子版しか無くても外さない
+                continue
             looks_episode = sum(1 for v in vols if not v["o"] and not v["full"] and 0 < v["p"] <= CHEAP_PRICE)
             if looks_episode >= len(vols) * SCRUTINY_RATIO:
                 dropped.append((groups[key_]["name"], len(vols)))
@@ -211,7 +214,7 @@ def main():
     for i, c in enumerate(campaigns):
         c["count"] = sum(1 for s in series if i in s["c"])
         c["id"] = hashlib.md5(c["name"].encode("utf-8")).hexdigest()[:6]  # 共有URL用の短い名前
-        for k in ("node", "label", "price", "key", "max", "off"):
+        for k in ("node", "label", "price", "key", "max", "off", "words"):
             c.pop(k, None)
     genres = [{"name": n.replace("マンガ", ""), "count": sum(1 for s in series if s["s"] and i in s["g"])}
               for i, n in enumerate(GENRES)]

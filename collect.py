@@ -366,7 +366,7 @@ def skip(p, excludes):
     # Amazonのデータには、ふつうの単行本なのに「1ページ」と登録されている本が多い。
     # 紙の価格があるのに極端に少ないときは、登録ミスとみなしてページ数は見ない
     if str(p["pages"] or "").isdigit() and int(p["pages"]) < MIN_PAGES:
-        if not (p["paper_price"] and int(p["pages"]) <= 5):
+        if not ((p["paper_price"] or priority.is_favorite(p)) and int(p["pages"]) <= 5):
             return True
     full = str(p["pages"] or "").isdigit() and int(p["pages"]) >= FULL_PAGES
     if 0 < p["price"] < BUNSATSU_PRICE and not p["paper_price"] and not full:
@@ -419,7 +419,7 @@ def main():
             new = run(c["label"], "Featured", 10, "campaign", lo=c["price"] * YEN, hi=c["price"] * YEN)
         elif c["node"]:
             new, start = 0, calls
-            if c["max"]:
+            if c["max"] and not c["words"]:
                 top = c["max"]
                 bands = [(top * YEN, top * YEN), ((top - 1) * YEN, (top - 1) * YEN),
                          (1 * YEN, (top - 2) * YEN)]
@@ -434,8 +434,9 @@ def main():
                 jobs = [(q, None, None, "wide") for q in words]
                 limit = COUPON_CALLS
             else:
-                jobs = [(q, None, None, "campaign")
-                        for q in dict.fromkeys(CAMPAIGN_QUERIES + [q for q, _ in BIG_QUERIES])]
+                words = c["words"] + ["コミック", "マンガ"] if c["words"] else CAMPAIGN_QUERIES + [q for q, _ in BIG_QUERIES]
+                hi = c["max"] * YEN if c["max"] else None
+                jobs = [(q, None, hi, "campaign") for q in dict.fromkeys(words)]
                 limit = CAMPAIGN_CALLS
             for q, lo, hi, kind in jobs:
                 left = limit - (calls - start)
@@ -505,8 +506,9 @@ def main():
         sys.exit("[エラー] 1件も取れませんでした")
 
     items = sorted(found.values(), key=lambda x: (x["price"], -(x["saving_percent"] or 0)))
+    camp_ids = {c["node"] for c in load_campaigns() if c["node"]}
     for x in items:
-        x.pop("node_ids", None)
+        x["nids"] = [i for i in x.pop("node_ids", {}) if i in camp_ids]
     save(os.path.join(DATA_DIR, "items.json"), {"updated": now, "count": len(items), "items": items})
 
     cheap = sum(1 for x in items if x["price"] <= 110)
