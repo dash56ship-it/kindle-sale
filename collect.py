@@ -128,6 +128,22 @@ RESOURCES = [
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
 
+TOKEN_LIFE = 45 * 60  # ログインの有効期限は1時間。切れる前に取り直す
+renewed = {"token": None, "at": time.time()}
+
+
+def fresh_token(token, force=False):
+    """使えるログイン（トークン）を返す。取り直しに失敗しても、そこまでに集めた分は捨てずに続ける"""
+    if force or time.time() - renewed["at"] > TOKEN_LIFE:
+        renewed["at"] = time.time()
+        try:
+            renewed["token"] = get_token(env("CREATORS_CLIENT_ID"), env("CREATORS_CLIENT_SECRET"), env("CREATORS_VERSION"))
+            print("  ログインを更新しました")
+        except (SystemExit, requests.RequestException):
+            print("  ログインの更新に失敗。今のログインのまま続けます")
+    return renewed["token"] or token
+
+
 def search(token, partner_tag, keywords, page, sort, min_price=None, max_price=None, node=None):
     global calls
     if calls >= MAX_CALLS:
@@ -151,12 +167,15 @@ def search(token, partner_tag, keywords, page, sort, min_price=None, max_price=N
         body["browseNodeId"] = node
     for attempt in range(3):
         res = requests.post(SEARCH_URL, headers={
-            "Authorization": f"Bearer {token}",
+            "Authorization": f"Bearer {fresh_token(token)}",
             "Content-Type": "application/json",
             "x-marketplace": MARKETPLACE,
         }, json=body, timeout=30)
         if res.status_code == 429:  # 速すぎ。少し待って再挑戦
             time.sleep(3 * (attempt + 1))
+            continue
+        if res.status_code == 401 and attempt == 0:  # ログイン切れ。取り直してもう一度
+            fresh_token(token, force=True)
             continue
         break
     if res.status_code != 200:
