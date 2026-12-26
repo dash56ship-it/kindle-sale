@@ -473,29 +473,54 @@ def main():
     # 巻の抜けをそろえる（作品名で探し直す）
     print(f"深掘りに使った回数: {calls - dig_start} 回")
     start, tasks = calls, incomplete_series(found, load_campaigns())
+    coupon_nodes = {c["node"] for c in load_campaigns() if c["coupon"]}
+    coupon_names = {key[0] for key, how in tasks if how[3] in coupon_nodes}
     added = checked = 0
     for key, (kind, lo, hi, node) in tasks:
         if calls >= MAX_CALLS or blocked >= BLOCKED_STOP:
             break
         checked += 1
         word = re.sub(r"[（）()【】\[\]「」『』]", " ", key[0]).strip()
+        nums, full = set(), False
+
+        def look(query, page, sort):
+            """1ページ見て、同じ作品の本を足す。返り値は (返ってきた冊数, 同じ作品の冊数, 足した冊数)"""
+            items = search(token, tag, query, page, sort, lo, hi, node) or []
+            time.sleep(1.1)
+            same = new = 0
+            for p in filter(None, map(pick, items)):
+                name, vol = series_of(p["title"])
+                if not same_series(name, author_set(p["authors"]), *key):
+                    continue
+                same += 1
+                nums.add(vol)
+                if p["asin"] not in found and accept(p, kind) and not skip(p, excludes):
+                    found[p["asin"]] = p
+                    new += 1
+            return len(items), same, new
+
         for sort in ("Featured", "NewestArrivals"):
+            empty = 0
             for page in range(1, 11):
-                items = search(token, tag, word, page, sort, lo, hi, node) or []
-                time.sleep(1.1)
-                same = 0
-                for p in filter(None, map(pick, items)):
-                    if not same_series(series_of(p["title"])[0], author_set(p["authors"]), *key):
-                        continue
-                    same += 1
-                    if p["asin"] not in found and accept(p, kind) and not skip(p, excludes):
-                        found[p["asin"]] = p
-                        added += 1
-                if len(items) < 10 or not same:
+                size, same, new = look(word, page, sort)
+                added += new
+                # 名前の似た別の作品（MAJOR と MAJOR 2nd など）が先に並ぶことがあるので、4ページ続けて無ければやめる
+                empty = 0 if same else empty + 1
+                if size < 10 or empty >= 4:
                     break
             else:
-                continue  # 10ページ（100冊）いっぱいまで同じ作品が続いた長い作品は、新しい順でも見る
+                full = True
+                continue  # 10ページ（100冊）いっぱいまで続いた長い作品は、新しい順でも見る
             break
+        # クーポンは全巻対象が多いので、まだ抜けている巻は番号を付けて探す
+        if node and kind == "wide" and key[0] in coupon_names and any(nums):
+            n, tries = 1, 0
+            # 100冊の上限に当たった作品は、最後の巻の先も1巻ずつ確かめる
+            while n <= max(v or 0 for v in nums) + (1 if full else 0) and tries < 40:
+                if n not in nums and calls < MAX_CALLS and blocked < BLOCKED_STOP:
+                    added += look(f"{word} {n}", 1, "Featured")[2]
+                    tries += 1
+                n += 1
     print(f"巻の抜けをそろえた作品: {checked} / {len(tasks)} 作品、{added} 冊追加（{calls - start} 回）")
 
     not_manga = [p["title"] for a, p in seen.items() if a not in found and point_rate(p) >= POINT_RATE
