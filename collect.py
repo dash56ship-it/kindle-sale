@@ -94,7 +94,7 @@ WIDE_CALLS = 300
 # クーポンのセールは冊数がとても多いので、まず1巻を中心に「どの作品が対象か」だけ調べる。残りの巻は complete_series でそろえる
 COUPON_LABELS = ["少年サンデーコミックス", "ビッグコミックス", "裏少年サンデーコミックス", "ゲッサン少年サンデーコミックス",
                  "ビッグコミックススペシャル", "マンガワンコミックス"]
-COUPON_CALLS = 200
+COUPON_CALLS = 400
 # 割引されていない巻や小説も混ざるKADOKAWAのセールは、安い順の値段帯 × レーベルで探す
 OFF_QUERIES = ["角川コミックス・エース", "ドラゴンコミックスエイジ", "電撃コミックスNEXT", "MFC", "MFコミックス",
                "少年マンガ", "青年マンガ", "マンガ"]
@@ -430,7 +430,7 @@ def main():
                 jobs = [(q, lo * YEN, hi * YEN, "wide") for lo, hi in OFF_BANDS for q in qs]
                 limit = OFF_CALLS
             elif c["coupon"]:
-                words = [w for q in COUPON_LABELS for w in (f"{q} 1", q)] + [f"{q} {v}" for v in (2, 3) for q in COUPON_LABELS]
+                words = [w for q in COUPON_LABELS for w in (f"{q} 1", q)] + [f"{q} {v}" for v in range(2, 16) for q in COUPON_LABELS[:2]]
                 jobs = [(q, None, None, "wide") for q in words]
                 limit = COUPON_CALLS
             else:
@@ -474,6 +474,7 @@ def main():
                     new += run(w, sort, min(10, left), "dig", lo=(MAX_PRICE + 1) * YEN, node=node)
         print(f"還元の深掘り「{name}」({node}): 新しく {new} 件")
     # 巻の抜けをそろえる（作品名で探し直す）
+    print(f"深掘りに使った回数: {calls - dig_start} 回")
     start, tasks = calls, incomplete_series(found, load_campaigns())
     added = checked = 0
     for key, (kind, lo, hi, node) in tasks:
@@ -499,7 +500,6 @@ def main():
     not_manga = [p["title"] for a, p in seen.items() if a not in found and point_rate(p) >= POINT_RATE
                  and not any(MANGA_NODE.search(n) for n in p["nodes"])]
     print(f"マンガではないとみて外した還元本: {len(not_manga)} 冊 例: {not_manga[:8]}")
-    print(f"深掘りに使った回数: {calls - dig_start} 回")
     print(f"APIを使った回数: {calls} 回")
 
     if not found:
