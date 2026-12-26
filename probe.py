@@ -104,7 +104,7 @@ elif args[0] == "hits":
                   f" {pages}p {pt}pt {(info.get('title') or {}).get('displayValue')}"[:110])
             print("      分類: " + " / ".join(n.get("displayName") or "" for n in nodes(it))[:200])
 elif args[0] == "vols":
-    BASE["resources"] = BASE["resources"] + ["itemInfo.byLineInfo"]
+    BASE["resources"] = BASE["resources"] + ["itemInfo.byLineInfo", "itemInfo.contentInfo"]
     # vols 分類ID(0=全体) 作品名 / 作品名 … その作品の本を最後のページまで見て、巻ごとの値段とページ数を表示
     for q in " ".join(args[2:]).split("/"):
         got = {}
@@ -119,9 +119,15 @@ elif args[0] == "vols":
         for it in got.values():
             info = it.get("itemInfo") or {}
             who = [f"{c.get('name')}" for c in ((info.get("byLineInfo") or {}).get("contributors") or [])]
-            rows.append(f"{(info.get('title') or {}).get('displayValue')} ｜ {' / '.join(who)}")
+            l = ((it.get("offersV2") or {}).get("listings") or [{}])[0]
+            pr = l.get("price") or {}
+            pages = ((info.get("contentInfo") or {}).get("pagesCount") or {}).get("displayValue")
+            ids = {str(n.get("id")) for n in nodes(it)}
+            rows.append(f"{(info.get('title') or {}).get('displayValue')} ｜ {' / '.join(who)} ｜ "
+                        f"{(pr.get('money') or {}).get('amount')}円 紙{((pr.get('savingBasis') or {}).get('money') or {}).get('amount')} {pages}p"
+                        f"{' ★クーポン' if '225471779051' in ids else ''}")
         for t in sorted(rows):
-            print("  ・" + t[:130])
+            print("  ・" + t[:170])
 elif args[0] == "names":
     # names 言葉 / 言葉 ... … 言葉ごとに10冊見て、付いている分類を多い順に表示（新しいセールの分類ID探し用）
     count, total = Counter(), 0
