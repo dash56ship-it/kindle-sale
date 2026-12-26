@@ -104,6 +104,7 @@ elif args[0] == "hits":
                   f" {pages}p {pt}pt {(info.get('title') or {}).get('displayValue')}"[:110])
             print("      分類: " + " / ".join(n.get("displayName") or "" for n in nodes(it))[:200])
 elif args[0] == "vols":
+    BASE["resources"] = BASE["resources"] + ["itemInfo.byLineInfo"]
     # vols 分類ID(0=全体) 作品名 / 作品名 … その作品の本を最後のページまで見て、巻ごとの値段とページ数を表示
     for q in " ".join(args[2:]).split("/"):
         got = {}
