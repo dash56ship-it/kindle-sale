@@ -22,7 +22,7 @@ from collections import Counter
 import requests
 
 import priority
-from build import series_of
+from build import Grouper, author_set, same_series, series_of
 from campaign_list import in_campaign, load_campaigns
 from amazon_api import MARKETPLACE, env, get_token
 
@@ -321,18 +321,15 @@ def dig_targets(seen, done):
     return out
 
 
-def series_key(p):
-    return series_of(p["title"])[0], (p["authors"] or [""])[0]
-
-
 def incomplete_series(found, campaigns):
-    """巻が抜けていそうな作品を、先にそろえたい順に返す: [(作品のキー, 探し方), ...]
+    """巻が抜けていそうな作品を、先にそろえたい順に返す: [((作品名, 作者), 探し方), ...]
     探し方は (種類, 最低価格, 最高価格, 分類ID)"""
-    groups = {}
+    groups, grouper = {}, Grouper()
     for p in found.values():
-        groups.setdefault(series_key(p), []).append(p)
+        groups.setdefault(grouper.key(p["title"], p["authors"]), []).append(p)
     tasks = []
-    for order, (key, vols) in enumerate(groups.items()):
+    for order, vols in enumerate(groups.values()):
+        key = (series_of(vols[0]["title"])[0], set().union(*(author_set(p["authors"]) for p in vols)))
         camps = [c for c in campaigns if c["node"] and any(in_campaign(c, p) for p in vols)]
         coupon = next((c for c in camps if c["coupon"]), None)
         c = coupon or (camps[0] if camps else None)
@@ -482,19 +479,23 @@ def main():
             break
         checked += 1
         word = re.sub(r"[（）()【】\[\]「」『』]", " ", key[0]).strip()
-        for page in range(1, 11):
-            items = search(token, tag, word, page, "Featured", lo, hi, node) or []
-            time.sleep(1.1)
-            same = 0
-            for p in filter(None, map(pick, items)):
-                if series_key(p) != key:
-                    continue
-                same += 1
-                if p["asin"] not in found and accept(p, kind) and not skip(p, excludes):
-                    found[p["asin"]] = p
-                    added += 1
-            if len(items) < 10 or not same:
-                break
+        for sort in ("Featured", "NewestArrivals"):
+            for page in range(1, 11):
+                items = search(token, tag, word, page, sort, lo, hi, node) or []
+                time.sleep(1.1)
+                same = 0
+                for p in filter(None, map(pick, items)):
+                    if not same_series(series_of(p["title"])[0], author_set(p["authors"]), *key):
+                        continue
+                    same += 1
+                    if p["asin"] not in found and accept(p, kind) and not skip(p, excludes):
+                        found[p["asin"]] = p
+                        added += 1
+                if len(items) < 10 or not same:
+                    break
+            else:
+                continue  # 10ページ（100冊）いっぱいまで同じ作品が続いた長い作品は、新しい順でも見る
+            break
     print(f"巻の抜けをそろえた作品: {checked} / {len(tasks)} 作品、{added} 冊追加（{calls - start} 回）")
 
     not_manga = [p["title"] for a, p in seen.items() if a not in found and point_rate(p) >= POINT_RATE
@@ -517,7 +518,7 @@ def main():
     print(f"ポイント{POINT_RATE}%以上還元: {pt} 件（50%以上 {sum(1 for x in items if point_rate(x) >= 50)} 件）")
     with_pages = sum(1 for x in items if x.get("pages"))
     print(f"ページ数が分かった本: {with_pages} / {len(items)}")
-    for w in os.environ.get("WATCH", "プラチナエンド ショーハショーテン 2nd フリーレン からくりサーカス").split():
+    for w in os.environ.get("WATCH", "モブサイコ シンドバッド 高木さん MAJOR フリーレン からくりサーカス").split():
         print(f"確認用「{w}」: {sum(1 for x in items if w in x['title'])} 冊")
     print(f"\n=== 完了: {len(items)} 件（110円以下 {cheap} 件 / 無料 {free} 件） ===")
     for x in [i for i in items if i["price"] > 0][:20]:

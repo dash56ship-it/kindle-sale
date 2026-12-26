@@ -9,6 +9,7 @@ import html
 import json
 import os
 import re
+from collections import Counter
 import hashlib
 import shutil
 import sys
@@ -76,8 +77,16 @@ BRACKET = re.compile(r"【[^】]*】")
 ZEN = str.maketrans("０１２３４５６７８９", "0123456789")
 
 
-def series_of(title):
-    """タイトルから「シリーズ名」と「巻数」を取り出す"""
+# 番号のあとに作品名や副題がもう一度付いた題名: 「モブサイコ100（３） モブサイコ１００」「傑作集（1） 富江」
+VOLUME_MID = re.compile(r"^(.+?)[\s　]*[（(]([0-9０-９]+)[)）][\s　]+(\S.*)$")
+# これが付くものは、ふつうの巻とは別の本
+SPECIAL = re.compile(r"特装|限定|付き|アンソロジー|ファンブック|ガイド|外伝")
+# 「森の戦士ボノロン かめのこ島の巻」のように、番号の代わりに「○○の巻」で分かれている題名
+NO_MAKI = re.compile(r"^(.+?)[\s　]+\S.*の巻$")
+
+
+def split_title(title):
+    """末尾の番号だけを見て「シリーズ名」と「巻数」に分ける"""
     t = LABEL.sub("", title).strip()
     t = LABEL.sub("", t).strip()
     vol = None
@@ -86,6 +95,48 @@ def series_of(title):
         vol = int(m.group(1).translate(ZEN))
     base = BRACKET.sub("", VOLUME.sub("", t)).strip(" 　:：-－")
     return (base or t), vol
+
+
+def series_of(title):
+    """タイトルから「シリーズ名」と「巻数」を取り出す"""
+    t = LABEL.sub("", LABEL.sub("", title).strip()).strip()
+    m = VOLUME_MID.match(t)
+    if m and not SPECIAL.search(t):
+        base = BRACKET.sub("", m.group(1)).strip(" 　:：-－")
+        if base:
+            return base, int(m.group(2).translate(ZEN))
+    m = NO_MAKI.match(t)
+    if m:
+        return m.group(1), None
+    return split_title(title)
+
+
+def author_set(authors):
+    """作者名の書き方の違い（全角・半角、空白、「A・B」とまとめた書き方）をそろえる"""
+    return {priority.norm(a) for name in authors or [] for a in re.split(r"[・×/／、,&＆]", name) if a.strip()}
+
+
+def same_series(name1, authors1, name2, authors2):
+    """作品名が同じで、作者が1人でも重なっていれば同じ作品"""
+    return priority.norm(name1) == priority.norm(name2) and (not authors1 or not authors2 or bool(authors1 & authors2))
+
+
+class Grouper:
+    """本を作品ごとにまとめる。同じ名前でも作者がまったく違えば別の作品にする"""
+
+    def __init__(self):
+        self.names = {}
+
+    def key(self, title, authors):
+        name = priority.norm(series_of(title)[0])
+        who = author_set(authors)
+        groups = self.names.setdefault(name, [])
+        for i, known in enumerate(groups):
+            if not known or not who or known & who:
+                known |= who
+                return name, i
+        groups.append(set(who))
+        return name, len(groups) - 1
 
 
 def is_sale(x):
@@ -126,16 +177,18 @@ def main():
         sys.exit("[エラー] data/items.json がありません（先に collect.py を動かしてね）")
 
     campaigns = load_campaigns()
-    groups = {}
+    groups, grouper = {}, Grouper()
     for x in data["items"]:
         camp = [i for i, c in enumerate(campaigns) if in_campaign(c, x)]
         if not is_sale(x) and not camp:
             continue
         name, vol = series_of(x["title"])
-        key = (name, (x.get("authors") or [""])[0])
-        g = groups.setdefault(key, {"name": name, "authors": x.get("authors") or [], "vols": [], "camp": set(),
+        key = grouper.key(x["title"], x.get("authors"))
+        g = groups.setdefault(key, {"names": Counter(), "old": set(), "authors": x.get("authors") or [], "vols": [], "camp": set(),
                                     "sale": False, "coupon": 0, "genre": set(), "rank": 1, "fav": False})
         g["fav"] = g["fav"] or priority.is_favorite(x)
+        g["names"][name] += 1
+        g["old"].add((split_title(x["title"])[0], (x.get("authors") or [""])[0]))  # NEWの記録に使う名前
         g["rank"] = min(g["rank"], priority.rank(x))
         g["camp"].update(camp)
         g["genre"].update(i for i, name in enumerate(GENRES) if name in (x.get("nodes") or []))
@@ -153,6 +206,14 @@ def main():
             "i": x.get("image"),
             "full": str(x.get("pages") or "").isdigit() and int(x["pages"]) >= FULL_PAGES,
         })
+
+    for g in groups.values():
+        g["name"] = g["names"].most_common(1)[0][0]
+
+    # まとめ漏れの点検: 作者が同じで、名前の出だしも同じ「1冊だけの作品」がたくさんあれば表示する
+    alike = Counter((priority.norm(g["name"])[:6], priority.norm((g["authors"] or [""])[0]))
+                    for g in groups.values() if len(g["vols"]) == 1)
+    print("  まとめ漏れかも: " + " / ".join(f"{n[0]}…({n[1]}) {c}件" for n, c in alike.most_common(40) if c >= 3))
 
     dropped = []
     for key_ in list(groups):
@@ -180,13 +241,14 @@ def main():
     for key_, g in groups.items():
         vols = sorted(g["vols"], key=lambda v: (v["v"] is None, v["v"] or 0, v["t"]))
         prices = [v["p"] for v in vols]
-        h = seen_key(*key_)
+        keys = [seen_key(*k) for k in sorted(g["old"])]
         if prev is None:
             first = "2000-01-01T00:00"   # 初回は全部「前からあった」扱い（全部NEWにならないように）
         else:
-            first = prev.get(h) or now.strftime("%Y-%m-%dT%H:%M")
+            known = [prev[k] for k in keys if prev.get(k)]
+            first = min(known) if known else now.strftime("%Y-%m-%dT%H:%M")
         if g["sale"]:
-            seen_out[h] = first
+            seen_out.update({k: first for k in keys})
         is_new = prev is not None and (now - datetime.fromisoformat(first).replace(tzinfo=JST)) < timedelta(hours=NEW_HOURS)
         nums = [v["v"] for v in vols if v["v"] is not None]
         series.append({
