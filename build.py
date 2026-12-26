@@ -145,6 +145,18 @@ def is_sale(x):
     return price <= CHEAP_PRICE or pct >= BIG_DISCOUNT or point_rate >= POINT_RATE
 
 
+def drop_episodes(vols):
+    """単行本と単話が同じ名前で売られている作品から、単話だけ外す"""
+    # 「作品名【単行本】（1）」と「作品名（1）」がある作品は、【単行本】のほうだけ残す
+    books = [v for v in vols if "単行本" in v["t"]]
+    if books:
+        return books
+    # クーポン対象の巻がある作品では、対象外で、紙の価格もページ数も分からない200円以下の本は単話とみなす
+    if any(v["cp"] for v in vols):
+        return [v for v in vols if v["cp"] or v["o"] or v["full"] or v["p"] > 200]
+    return vols
+
+
 # Kindle+のキャンペーンページ。リンクはアソシエイトの公式ツールで作ったもの（tag= 入り）に差し替えてもよい
 KU_LINK = "https://www.amazon.co.jp/kindle-dbs/hz/subscribe/ku/"
 KU_END = "2027-01-04"
@@ -204,11 +216,13 @@ def main():
             "pt": x.get("points") or 0,
             "u": x["url"],
             "i": x.get("image"),
+            "cp": coupon,
             "full": str(x.get("pages") or "").isdigit() and int(x["pages"]) >= FULL_PAGES,
         })
 
     for g in groups.values():
         g["name"] = g["names"].most_common(1)[0][0]
+        g["vols"] = drop_episodes(g["vols"])
 
     # まとめ漏れの点検: 作者が同じで、名前の出だしも同じ「1冊だけの作品」がたくさんあれば表示する
     alike = Counter((priority.norm(g["name"])[:6], priority.norm((g["authors"] or [""])[0]))
@@ -233,6 +247,7 @@ def main():
     for g in groups.values():
         for v in g["vols"]:
             v.pop("full")
+            v.pop("cp")
 
     prev = load_seen()
     now = datetime.now(JST)

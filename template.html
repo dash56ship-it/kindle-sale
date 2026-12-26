@@ -212,7 +212,7 @@ function match(s) {
 function priceText(s) {
   if (s.max === 0) return "無料";
   if (s.min === s.max) return (s.vols.length > 1 ? "各" : "") + yen(s.min);
-  return yen(s.min) + "〜" + yen(s.max);
+  return yen(s.min).replace("円", "") + "〜" + yen(s.max);
 }
 
 function volText(s) {
@@ -233,7 +233,7 @@ function card(s) {
   }</ul></details>` : "";
   const basis = first.o && first.o > first.p && s.vols.length === 1 ? `<div class="basis">紙の本 ${yen(first.o)}</div>` : "";
   const total = s.vols.length > 1 && s.sum > 0
-    ? `<div class="total">${s.vols.length}冊で合計 ${yen(s.sum)}${s.osum && s.osum > s.sum ? `<br><span>紙の本なら ${yen(s.osum)}</span>` : ""}</div>` : "";
+    ? `<div class="total">${s.vols.length}冊で${yen(s.sum)}${s.osum && s.osum > s.sum * 1.1 ? `<br><span>紙だと${yen(s.osum)}</span>` : ""}</div>` : "";
   const until = s.c.map(i => D.campaigns[i]).filter(c => c && c.end).slice(0, 1)
     .map(c => `<div><span class="until">セール ${esc(c.end)}まで</span></div>`).join("");
   return `<article class="card">
@@ -243,7 +243,7 @@ function card(s) {
       <div class="au">${s.a.map(a => `<button type="button" data-au="${esc(a)}">${esc(a)}</button>`).join("・")}</div>
       <div class="vol">${esc(volText(s))}</div>
       <div class="price"><b>${priceText(s)}</b></div>
-      ${s.cp ? '<div class="basis">クーポン使用前の価格。ほかの巻も対象の場合あり</div>' : ""}
+      ${s.cp ? '<div class="basis">クーポン使用前の価格</div>' : ""}
       ${basis}
       ${total}
       ${until}
