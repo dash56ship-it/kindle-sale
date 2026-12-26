@@ -24,6 +24,9 @@ from campaign_list import in_campaign, load_banners, load_campaigns
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data", "items.json")
 TEMPLATE = os.path.join(ROOT, "template.html")
+# 新しいデザイン（売り場＋帯）。この日時より後の更新から切り替わる
+NEW_TEMPLATE = os.path.join(ROOT, "template_new.html")
+NEW_DESIGN_FROM = os.environ.get("NEW_DESIGN_FROM", "2026-12-27T12:00")
 OUT_DIR = os.path.join(ROOT, "site")
 
 SITE_NAME = os.environ.get("SITE_NAME", "漫画の窓口（セール速報）")
@@ -336,7 +339,9 @@ def main():
             f.write(page)
         return page_url
 
-    with open(TEMPLATE, encoding="utf-8") as f:
+    new_design = now.strftime("%Y-%m-%dT%H:%M") >= NEW_DESIGN_FROM
+    print(f"  デザイン: {'新' if new_design else '旧'}")
+    with open(NEW_TEMPLATE if new_design else TEMPLATE, encoding="utf-8") as f:
         template = f.read()
 
     # トップページ
@@ -372,6 +377,19 @@ def main():
     print(f"  キャンペーンページ: {len(live)} ページ")
     if os.path.isdir(STATIC_DIR):
         shutil.copytree(STATIC_DIR, OUT_DIR, dirs_exist_ok=True)
+    if new_design:  # 運営者情報やKindle+のページも、新しいデザインの色と文字に合わせる
+        for name in ("about/index.html", "kindle-plus/index.html", "404.html"):
+            path = os.path.join(OUT_DIR, name)
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding="utf-8") as f:
+                page = f.read()
+            for old, new in (("#ff5a36", "#17204a"), ("#fff8ef", "#ffffff"), ("#2b2118", "#17204a"), ("#f0e3d3", "#d8dbe8"),
+                             ("#7a6a5c", "#5d6484"), ("#ffb300", "#ffdd2d"), ("M+PLUS+Rounded+1c:wght@500;700;800", "Noto+Sans+JP:wght@500;700;900"),
+                             ("M PLUS Rounded 1c", "Noto Sans JP"), ("ogp-v3", "ogp-v4")):
+                page = page.replace(old, new)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(page)
     with open(os.path.join(OUT_DIR, SEEN_FILE), "w", encoding="utf-8") as f:
         json.dump({"updated": now.strftime("%Y-%m-%dT%H:%M"), "seen": seen_out}, f, separators=(",", ":"))
     print(f"  新着: {sum(1 for x in series if x['new'] and x['s'])} シリーズ"

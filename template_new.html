@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<meta name="description" content="__DESCRIPTION__">
+<link rel="canonical" href="__PAGE_URL__">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="__SITE_NAME__">
+<meta property="og:title" content="__TITLE__">
+<meta property="og:description" content="__DESCRIPTION__">
+<meta property="og:url" content="__PAGE_URL__">
+<meta property="og:image" content="__SITE_URL__/ogp-v4.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#17204a;--sub:#5d6484;--line:#d8dbe8;--y:#ffdd2d;--r:#d3002d;--b:#2456c7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans JP",system-ui,sans-serif;background:#fff;color:var(--ink);line-height:1.5;font-feature-settings:"palt"}
+  a{color:inherit}button,input,select{font:inherit;color:inherit}
+  :focus-visible{outline:3px solid var(--b);outline-offset:2px}
+  [hidden]{display:none!important}
+  .wrap,header .in,.row,.note,.bar,.grid,footer,.share,.lead,.banners{max-width:1080px;margin-left:auto;margin-right:auto;padding-left:16px;padding-right:16px}
+  header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line)}
+  header .in{display:flex;align-items:center;gap:14px;padding-top:12px;padding-bottom:4px}
+  h1{font-size:1.2rem;font-weight:900;white-space:nowrap}h1 a{text-decoration:none}
+  .q{flex:1;min-width:0;border:0;border-bottom:2px solid var(--ink);border-radius:0;background:transparent;font-size:16px;padding:4px 2px;outline-offset:4px}
+  .q::placeholder{color:var(--sub);font-size:.88rem}
+  .row{display:flex;overflow-x:auto;scrollbar-width:none}.row::-webkit-scrollbar{display:none}
+  #tabs{gap:18px}
+  #tabs button{flex:none;border:0;background:none;font-weight:700;font-size:.94rem;color:var(--sub);padding:9px 0 10px;cursor:pointer}
+  #tabs button.on{color:var(--ink);box-shadow:inset 0 -4px var(--y)}
+  #rate,#sales{gap:8px;padding-top:12px}
+  #rate button,#sales a{flex:none;border:0;background:#eef0f8;padding:8px 12px;font-size:.84rem;font-weight:700;text-decoration:none;line-height:1.35;cursor:pointer}
+  #rate button.on,#sales a.on{background:var(--y)}
+  #sales small{display:block;font-size:.74rem;font-weight:500}
+  .note{font-size:.75rem;color:var(--sub);padding-top:8px;padding-bottom:8px}
+  .shelf{padding:14px 0 18px}
+  .shelf:nth-of-type(4n+1){background:#f7c9d4}.shelf:nth-of-type(4n+2){background:#c9e4de}.shelf:nth-of-type(4n+3){background:#f6e3a1}.shelf:nth-of-type(4n){background:#ccd9f2}
+  .shelf{color:#1c1c1c}
+  .shelf .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .shelf h2{font-size:1.2rem;font-weight:900;line-height:1.3}
+  .shelf .all{flex:none;font-size:.84rem;font-weight:700;text-underline-offset:3px}
+  .shelf .sub{font-size:.82rem;font-weight:700;margin-bottom:10px}
+  .shelf .row{gap:10px;scroll-snap-type:x proximity;scroll-padding-left:16px}
+  .shelf .it{flex:none;width:108px;text-decoration:none;scroll-snap-align:start}
+  .shelf .it .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .shelf .p{font-size:1.06rem;font-weight:900;letter-spacing:-.02em;white-space:nowrap;line-height:1.35}
+  .cover{display:block;aspect-ratio:5/7;background:#eef0f8;overflow:hidden}
+  .cover img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
+  .cover span{display:block;padding:10px;font-size:.84rem;font-weight:700}
+  s{text-decoration:none;font-size:.66em}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px 14px;padding-bottom:16px}
+  .card{display:flex;flex-direction:column;min-width:0}
+  .card>a.go{text-decoration:none;display:block}
+  .obi{background:var(--y);padding:4px 7px 5px;font-weight:900;font-size:1.12rem;line-height:1.15;letter-spacing:-.02em;white-space:nowrap;overflow:hidden}
+  .obi small{display:block;font-size:.69rem;font-weight:700;letter-spacing:0;margin-bottom:1px}
+  .obi.cp{background:var(--r);color:#fff}.obi.pt{background:var(--b);color:#fff}
+  .n{font-size:.84rem;font-weight:700;line-height:1.35;margin-top:6px}
+  .card .n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .v{font-size:.77rem;color:var(--sub);line-height:1.5}
+  .shelf .v{color:#4a4a4a;display:block}
+  button.v{border:0;background:none;text-align:left;text-decoration:underline;text-underline-offset:3px;padding:3px 0;cursor:pointer}
+  .new{font-weight:700;color:var(--r)}
+  .buy{margin-top:auto;display:block;text-align:center;text-decoration:none;font-size:.77rem;font-weight:700;border:1.5px solid var(--ink);padding:5px 0}
+  .card .v+.buy,.card .foot{margin-top:6px}
+  .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.84rem;padding-top:4px;padding-bottom:10px}
+  .bar b{font-size:1rem;font-weight:900;flex:1}
+  .bar select,.bar button{border:1px solid var(--line);border-radius:0;background:#fff;padding:5px 8px;font-size:.84rem}
+  .others{grid-column:1/-1;font-size:1.12rem;font-weight:900;padding-top:10px;border-top:3px solid var(--ink)}
+  .others small{font-size:.8rem;font-weight:500;color:var(--sub);margin-left:8px}
+  .more,.empty{grid-column:1/-1;text-align:center;padding:10px 0}
+  .big{display:block;width:100%;max-width:420px;margin:0 auto;border:0;background:var(--ink);color:#fff;font-weight:700;padding:14px;cursor:pointer}
+  .home-end{padding:22px 16px}
+  .banners{padding-top:12px;padding-bottom:12px}
+  .banner{display:block;text-decoration:none;padding:9px 0}.banner+.banner{border-top:1px solid var(--line)}
+  .banner b{display:block;font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:3px}.banner span{font-size:.79rem;color:var(--sub)}
+  .lead{padding-top:14px}.lead h2{font-size:1.4rem;font-weight:900;line-height:1.3}.lead p{font-size:.86rem;font-weight:500}.lead a{font-size:.84rem}
+  .share{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;align-items:center;padding-top:16px;padding-bottom:8px;font-size:.84rem;font-weight:700}
+  .share a,.share button{border:1.5px solid var(--ink);background:#fff;text-decoration:none;padding:6px 14px;cursor:pointer}
+  footer{font-size:.75rem;color:var(--sub);padding-top:12px;padding-bottom:40px;line-height:1.8}
+  .camplinks a{display:inline-block;margin:0 10px 4px 0}
+  dialog{border:0;padding:0;width:100%;max-width:560px;max-height:82vh;margin:auto auto 0;color:var(--ink);background:#fff}
+  dialog::backdrop{background:rgba(23,32,74,.55)}
+  .sh{position:sticky;top:0;background:#fff;padding:16px 16px 10px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start}
+  .sh h3{font-size:1.06rem;font-weight:900;line-height:1.35}.sh div{flex:1}.sh p{font-size:.82rem;color:var(--sub)}
+  .sh .x{border:1.5px solid var(--ink);background:#fff;font-size:.84rem;font-weight:700;padding:5px 12px;cursor:pointer;flex:none}
+  .sh .au{border:0;background:none;text-decoration:underline;text-underline-offset:3px;padding:0;margin-right:8px;cursor:pointer}
+  dialog li{list-style:none}dialog li a{display:flex;justify-content:space-between;gap:12px;padding:11px 16px;text-decoration:none;border-bottom:1px solid var(--line);font-size:.92rem}
+  dialog li b{font-weight:900;white-space:nowrap}
+  @media (max-width:640px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 10px}}
+  @media (min-width:900px){.shelf .it{width:132px}dialog{margin:auto}}
+</style>
+<!-- Googleアナリティクス（アクセス解析） -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-T14VY4VRCK"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-T14VY4VRCK');
+</script>
+</head>
+<body>
+<header>
+  <div class="in"><h1><a href="/">漫画の窓口</a></h1><input id="q" class="q" type="search" placeholder="作品名・作者名" aria-label="作品名・作者名でさがす"></div>
+  <nav class="row" id="tabs">
+    <button data-f="home">売り場</button><button data-f="all">全部</button><button data-f="cheap">110円以下</button><button data-f="off">半額以上</button><button data-f="pt">ポイント還元</button><button data-f="bulk">まとめ買い向き</button>
+  </nav>
+</header>
+__LEAD__
+<p class="note">価格は __UPDATED__ 時点のものです。変わることがあるので、購入前にAmazonで確認してください。</p>
+
+<div id="home" hidden></div>
+<template id="ban"><div class="banners">__BANNERS__</div></template>
+
+<div id="listview" hidden>
+  <div class="row" id="rate" hidden><button data-r="20">20%以上</button><button data-r="30">30%以上</button><button data-r="50">50%以上</button><button data-r="70">70%以上</button></div>
+  <div class="row" id="sales"></div>
+  <div class="bar" style="padding-top:14px"><b id="count"></b>
+    <button id="sharebtn" type="button">共有</button>
+    <select id="sort" aria-label="並び替え"><option value="new">新着順</option><option value="vols">巻数が多い順</option><option value="price">安い順</option><option value="off">割引率順</option><option value="pt">還元率順</option></select></div>
+  <main class="grid" id="list"></main>
+</div>
+
+<div class="share">このページを共有
+  <a data-share="x" href="https://x.com/intent/post?text=__SHARE_TEXT__&amp;url=__PAGE_URL__" target="_blank" rel="noopener">X</a>
+  <a data-share="bs" href="https://bsky.app/intent/compose?text=__SHARE_TEXT__%20__PAGE_URL__" target="_blank" rel="noopener">Bluesky</a>
+  <a data-share="line" href="https://social-plugins.line.me/lineit/share?url=__PAGE_URL__" target="_blank" rel="noopener">LINE</a>
+  <button class="cp" type="button">URLをコピー</button>
+</div>
+<footer>
+  __CAMPAIGN_LINKS__
+  Amazonのアソシエイトとして、当サイトは適格販売により収入を得ています。当サイトの商品リンクにはアフィリエイト広告が含まれます。<br>
+  当サイトはAmazonの公式サイトではありません。掲載情報はAmazonのCreators APIから1日2回自動で取得しています。<br>
+  割引率は、Amazonが表示する比較価格（主に紙の本の価格）との比較です。<br>
+  <a href="/about/">運営者情報・プライバシーポリシー</a>
+</footer>
+<dialog id="sheet"></dialog>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const PAGE = 60, OTHER = 99, $ = id => document.getElementById(id);
+const ON_CAMP = D.preset !== null && D.preset !== undefined;
+let filter = "all", camp = null, genre = null, rate = 20, shown = PAGE, home = false;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const yen = n => n.toLocaleString("ja-JP") + "円";
+const REL = 'target="_blank" rel="nofollow sponsored noopener"';
+
+function match(s) {
+  if (genre !== null && !s.g.includes(genre)) return false;
+  if (camp === null && !s.s) return false;
+  if (camp !== null && !s.c.includes(camp)) return false;
+  if (camp !== null && filter === "all") return true;
+  if (filter === "cheap") return s.min > 0 && s.min <= 110;
+  if (filter === "off") return s.off >= 50 || s.cp >= 50;
+  if (filter === "pt") return s.ptr >= rate;
+  if (filter === "bulk") return s.vols.length >= D.bulk;
+  return true;
+}
+
+function priceText(s) {
+  if (s.max === 0) return "無料";
+  if (s.min === s.max) return (s.vols.length > 1 ? "各" : "") + yen(s.min);
+  return yen(s.min).replace("円", "") + "〜" + yen(s.max);
+}
+
+function volText(s) {
+  if (s.range && s.vols.length > 1) return `${s.range[0]}〜${s.range[1]}巻（${s.vols.length}冊）`;
+  if (s.range) return `${s.range[0]}巻`;
+  return s.vols.length > 1 ? `${s.vols.length}冊` : "";
+}
+
+/* 帯や棚に入る短い値段。「円」と「各」は小さく */
+function shortPrice(s) {
+  const t = s.min === s.max ? (s.vols.length > 1 ? "<s>各</s>" : "") + s.min.toLocaleString("ja-JP") + "<s>円</s>"
+                            : s.min.toLocaleString("ja-JP") + "<s>円〜</s>";
+  return t;
+}
+const cover = s => `<span class="cover">${s.img ? `<img src="${esc(s.img)}" alt="" loading="lazy">` : `<span>${esc(s.n)}</span>`}</span>`;
+const cpName = n => n === 50 ? "クーポンで半額" : `クーポンで${n}%OFF`;
+
+function card(s, i) {
+  const cp = s.cp > s.off;
+  const label = cp ? cpName(s.cp)
+    : s.off > 0 && s.ptr >= 20 ? `${s.off}%OFF ${s.ptr}%還元`
+    : s.ptr >= 20 ? `${s.ptr}%ポイント還元`
+    : s.off > 0 ? `${s.vols.length > 1 ? "最大" : ""}${s.off}%OFF` : "セール価格";
+  const kind = cp ? " cp" : s.ptr >= 20 && s.off < 20 ? " pt" : "";
+  const vt = volText(s);
+  return `<article class="card">
+    <a class="go" href="${esc(s.vols[0].u)}" ${REL} aria-label="${esc(s.n)}をAmazonで見る">${cover(s)}<span class="obi${kind}" style="display:block"><small>${label}</small>${shortPrice(s)}</span></a>
+    <h3 class="n">${esc(s.n)}</h3>
+    ${s.vols.length > 1 ? `<button type="button" class="v" data-i="${i}">${esc(vt)}</button>` : vt ? `<p class="v">${esc(vt)}</p>` : ""}
+    ${cp ? '<p class="v">クーポン前の価格</p>' : ""}
+    ${s.new ? '<p class="v new">新着</p>' : ""}
+    <div class="foot" style="margin-top:auto;padding-top:6px"><a class="buy" href="${esc(s.vols[0].u)}" ${REL}>Amazonで見る</a></div>
+  </article>`;
+}
+
+/* ---- 売り場（トップページ） ---- */
+function shelf(title, sub, href, list) {
+  if (!list.length) return "";
+  return `<section class="shelf"><div class="wrap"><div class="top"><h2>${esc(title)}</h2><a class="all" href="${esc(href)}">すべて見る</a></div><p class="sub">${esc(sub)}</p></div>
+    <div class="row">${list.slice(0, 15).map(s => `<a class="it" href="${esc(s.vols[0].u)}" ${REL}>${cover(s)}<span class="n">${esc(s.n)}</span><span class="v">${esc(volText(s).replace(/（.*/, "")) || "&nbsp;"}</span><span class="p">${shortPrice(s)}</span></a>`).join("")}</div></section>`;
+}
+function renderHome() {
+  if ($("home").childElementCount) return;
+  /* 前に出す作品（メインのレーベルと推し）が先。その中では新着、巻数の多い順 */
+  const pick = f => D.series.filter(f).sort((a, b) => a.r - b.r || b.new - a.new || b.vols.length - a.vols.length);
+  const camps = D.campaigns.map((c, i) => ({...c, i})).filter(c => c.count > 0).map(c =>
+    shelf(c.name, [c.end ? c.end + "まで" : "", c.count + "作品", c.coupon ? "価格はクーポン使用前" : ""].filter(Boolean).join("　"), `/c/${c.id}/`, pick(s => s.c.includes(c.i))));
+  const pt = pick(s => s.s && s.ptr >= 50), nw = pick(s => s.s && s.new), ch = pick(s => s.s && s.min > 0 && s.min <= 110);
+  const rest = [shelf("ポイント50%以上還元", pt.length + "作品", "/?tab=pt&rate=50", pt), shelf("110円以下", ch.length + "作品", "/?tab=cheap", ch),
+                shelf("新しく入った作品", nw.length + "作品", "/?tab=all", nw)];
+  const all = [...camps, ...rest].filter(Boolean);
+  $("home").innerHTML = all.join("") + `<div class="home-end"><button class="big" type="button" id="toall">全部の作品を見る（${D.series.filter(s => s.s).length.toLocaleString("ja-JP")}作品）</button></div>`;
+  const first = $("home").querySelector(".shelf");
+  if ($("ban").content.querySelector(".banner")) first ? first.after($("ban").content.cloneNode(true)) : $("home").prepend($("ban").content.cloneNode(true));
+  $("toall").onclick = () => { filter = "all"; go(false); };
+}
+
+/* ---- 一覧 ---- */
+let current = [];
+function group(s) { return s.r || !s.g.length ? OTHER : genre !== null ? genre : s.g[0]; }
+function renderList() {
+  const q = $("q").value.trim().toLowerCase(), sort = $("sort").value;
+  const list = D.series.filter(s => match(s) && (!q || (s.n + " " + s.a.join(" ")).toLowerCase().includes(q)));
+  if (sort === "new") list.sort((a, b) => (b.t > a.t) - (b.t < a.t) || b.vols.length - a.vols.length || a.min - b.min);
+  else if (sort === "price") list.sort((a, b) => a.min - b.min);
+  else if (sort === "off") list.sort((a, b) => Math.max(b.off, b.cp) - Math.max(a.off, a.cp));
+  else if (sort === "pt") list.sort((a, b) => b.ptr - a.ptr);
+  else list.sort((a, b) => b.vols.length - a.vols.length || a.min - b.min);
+  /* 少年 → 青年 → 少女 → 女性 → そのほか、の順にまとめる */
+  list.sort((a, b) => group(a) - group(b));
+  const counts = {};
+  list.forEach(s => counts[group(s)] = (counts[group(s)] || 0) + 1);
+  const heading = (s, i) => Object.keys(counts).length > 1 && (i === 0 || group(list[i - 1]) !== group(s))
+    ? `<h2 class="others">${group(s) === OTHER ? "そのほかの作品" : esc(D.genres[group(s)].name) + "マンガ"}<small>${counts[group(s)]}作品</small></h2>` : "";
+  current = list;
+  $("count").textContent = `${list.length.toLocaleString("ja-JP")}作品`;
+  $("list").innerHTML = !list.length ? '<p class="empty">見つかりませんでした。言葉を短くするか、「全部」から探してみてください。</p>'
+    : list.slice(0, shown).map((s, i) => heading(s, i) + card(s, i)).join("") +
+      (list.length > shown ? `<div class="more"><button id="more" class="big" type="button">もっと見る（残り${(list.length - shown).toLocaleString("ja-JP")}作品）</button></div>` : "");
+  if ($("more")) $("more").onclick = () => { shown += PAGE; renderList(); };
+  return list.length;
+}
+
+function render() {
+  $("home").hidden = !home; $("listview").hidden = home;
+  document.querySelectorAll("#tabs button").forEach(x => x.setAttribute("aria-pressed", x.classList.toggle("on",
+    x.dataset.g !== undefined ? !home && Number(x.dataset.g) === genre : home ? x.dataset.f === "home" : x.dataset.f === filter && !(filter === "all" && genre !== null))));
+  $("rate").hidden = filter !== "pt";
+  document.querySelectorAll("#rate button").forEach(x => x.classList.toggle("on", Number(x.dataset.r) === rate));
+  let n;
+  if (home) { renderHome(); n = D.series.filter(s => s.s).length; } else n = renderList();
+  updateShare(n);
+}
+/* 画面を切り替える。ブラウザの「戻る」で前の画面に戻れるようにする */
+function go(toHome) {
+  if (toHome && ON_CAMP) { location.href = "/"; return; }
+  home = toHome; shown = PAGE;
+  if (home) { filter = "all"; genre = null; camp = null; $("q").value = ""; }
+  const qs = stateQuery();
+  history.pushState(null, "", qs ? "?" + qs : location.pathname);
+  render(); window.scrollTo(0, 0);
+}
+
+const TAB_TEXT = {
+  cheap: "110円以下のKindleマンガセールまとめ",
+  off: "50%OFF以上のKindleマンガセールまとめ",
+  bulk: "まとめ買いがお得なKindleマンガセール",
+};
+
+function stateQuery() {
+  const p = new URLSearchParams(), q = $("q").value.trim();
+  if (filter !== "all") p.set("tab", filter);
+  if (filter === "pt" && rate !== 20) p.set("rate", rate);
+  if (camp !== null && camp !== D.preset) p.set("c", D.campaigns[camp].id);
+  if (genre !== null) p.set("g", D.genres[genre].name);
+  if (q) p.set("q", q);
+  if (!home && !ON_CAMP && ![...p.keys()].length) p.set("tab", "all");
+  return p.toString();
+}
+
+function shareText(count) {
+  const g = genre !== null ? `【${D.genres[genre].name}マンガ】` : "";
+  let t;
+  if (camp !== null) {
+    const c = D.campaigns[camp];
+    t = `${c.name}開催中！${c.end ? c.end + "まで、" : ""}対象${count}作品`;
+  } else if (filter === "pt") {
+    t = `ポイント${rate}%以上還元のKindleマンガまとめ（${count}作品）`;
+  } else if (TAB_TEXT[filter]) {
+    t = `${TAB_TEXT[filter]}（${count}作品）`;
+  } else {
+    t = `Kindleマンガのセール・ポイント還元まとめ（${count}作品）`;
+  }
+  const q = document.getElementById("q").value.trim();
+  if (q) t = `「${q}」の${t}`;
+  return `${g}${t}｜${D.site}`;
+}
+
+function updateShare(count) {
+  const qs = stateQuery();
+  try { history.replaceState(null, "", qs ? "?" + qs : location.pathname); } catch (e) {}
+  const url = D.page + (qs ? "?" + qs : ""), text = shareText(count), enc = encodeURIComponent;
+  document.querySelector('[data-share="x"]').href = `https://x.com/intent/post?text=${enc(text)}&url=${enc(url)}`;
+  document.querySelector('[data-share="bs"]').href = `https://bsky.app/intent/compose?text=${enc(text + " " + url)}`;
+  document.querySelector('[data-share="line"]').href = `https://social-plugins.line.me/lineit/share?url=${enc(url)}`;
+  window.__share = {url, text};
+}
+
+function readQuery() {
+  const p = new URLSearchParams(location.search), tab = p.get("tab"), r = Number(p.get("rate")), c = p.get("c"), g = p.get("g");
+  filter = ["cheap", "off", "pt", "bulk"].includes(tab) ? tab : "all";
+  rate = [20, 30, 50, 70].includes(r) ? r : 20;
+  const ci = c ? D.campaigns.findIndex(x => x.id === c && x.count > 0) : -1;
+  camp = ci >= 0 ? ci : ON_CAMP ? D.preset : null;
+  const gi = g ? D.genres.findIndex(x => x.name === g) : -1;
+  genre = gi >= 0 ? gi : null;
+  $("q").value = p.get("q") || "";
+  home = !ON_CAMP && !tab && camp === null && genre === null && !$("q").value;
+  $("sort").value = filter === "pt" ? "pt" : filter === "bulk" ? "vols" : "new";
+}
+
+/* ---- 操作 ---- */
+$("tabs").insertAdjacentHTML("beforeend", D.genres.map((g, i) => g.count > 0 ? `<button data-g="${i}">${esc(g.name)}</button>` : "").join(""));
+$("sales").innerHTML = D.campaigns.map((c, i) => c.count > 0 ? `<a href="/c/${esc(c.id)}/"${i === D.preset ? ' class="on" aria-current="page"' : ""}>${esc(c.name)}<small>${c.end ? esc(c.end) + "まで" : c.count + "作品"}</small></a>` : "").join("");
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.f === "home") return go(true);
+  if (b.dataset.g !== undefined) { const v = Number(b.dataset.g); genre = genre === v ? null : v; }
+  else {
+    filter = b.dataset.f; if (filter === "all") genre = null;
+    $("sort").value = filter === "pt" ? "pt" : filter === "bulk" ? "vols" : "new";
+  }
+  go(false);
+});
+$("rate").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; rate = Number(b.dataset.r); shown = PAGE; render(); });
+$("q").addEventListener("input", () => {
+  if (home && $("q").value.trim()) { home = false; history.pushState(null, "", "?q="); }
+  shown = PAGE; render();
+});
+$("sort").addEventListener("change", () => { shown = PAGE; render(); });
+$("list").addEventListener("click", e => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  const s = current[Number(b.dataset.i)];
+  $("sheet").innerHTML = `<div class="sh"><div><h3>${esc(s.n)}</h3><p>${s.a.map(a => `<button type="button" class="au">${esc(a)}</button>`).join("")}</p>
+    <p>${s.vols.length}冊で${yen(s.sum)}${s.osum && s.osum > s.sum * 1.1 ? `（紙だと${yen(s.osum)}）` : ""}${s.cp ? "　クーポン使用前" : ""}</p></div><button type="button" class="x">閉じる</button></div>
+    <ul>${s.vols.map(v => `<li><a href="${esc(v.u)}" ${REL}><span>${esc(v.v != null ? v.v + "巻" : v.t)}</span><b>${yen(v.p)}</b></a></li>`).join("")}</ul>`;
+  $("sheet").showModal(); $("sheet").scrollTop = 0;
+});
+$("sheet").addEventListener("click", e => {
+  if (e.target === $("sheet") || e.target.closest(".x")) return $("sheet").close();
+  const a = e.target.closest(".au");
+  if (a) { $("sheet").close(); $("q").value = a.textContent; filter = "all"; genre = null; go(false); }
+});
+async function copyUrl(b, back) {
+  try { await navigator.clipboard.writeText(window.__share.url); b.textContent = "コピーしました"; } catch (err) { b.textContent = "コピーできませんでした"; }
+  setTimeout(() => { b.textContent = back; }, 2000);
+}
+document.querySelector(".cp[type]").addEventListener("click", e => copyUrl(e.currentTarget, "URLをコピー"));
+$("sharebtn").addEventListener("click", e => {
+  const b = e.currentTarget;
+  if (navigator.share) navigator.share({text: window.__share.text, url: window.__share.url}).catch(() => {}); else copyUrl(b, "共有");
+});
+window.addEventListener("popstate", () => { readQuery(); shown = PAGE; render(); });
+readQuery();
+render();
+</script>
+</body>
+</html>
