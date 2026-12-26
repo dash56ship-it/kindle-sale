@@ -114,8 +114,13 @@ elif args[0] == "vols":
             if len(items) < 10:
                 break
         print(f"【{q.strip()}】 {page}ページ {len(got)}冊")
-        for t in sorted(f"{((it.get('itemInfo') or {}).get('title') or {}).get('displayValue')}" for it in got.values()):
-            print("  ・" + t[:80])
+        rows = []
+        for it in got.values():
+            info = it.get("itemInfo") or {}
+            who = [f"{c.get('name')}" for c in ((info.get("byLineInfo") or {}).get("contributors") or [])]
+            rows.append(f"{(info.get('title') or {}).get('displayValue')} ｜ {' / '.join(who)}")
+        for t in sorted(rows):
+            print("  ・" + t[:130])
 elif args[0] == "names":
     # names 言葉 / 言葉 ... … 言葉ごとに10冊見て、付いている分類を多い順に表示（新しいセールの分類ID探し用）
     count, total = Counter(), 0
