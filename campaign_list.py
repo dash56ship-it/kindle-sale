@@ -71,7 +71,8 @@ def in_campaign(c, item):
         cheap_book = not paper and price <= 400 and pages.isdigit() and int(pages) >= 120
         if not (price <= 110 or cheap_book or (paper and (paper - price) / paper * 100 >= c["off"])):
             return False
-    # 分類ID（取れるとき）か、分類の名前で判定する
-    if c.get("node") and (c["node"] in (item.get("node_ids") or {}) or c["node"] in (item.get("nids") or [])):
-        return True
+    # 分類IDがあるときは、IDだけで判定する。
+    # 名前で見ると「Amazonマンガ毎週末セール 8月第4週」のような、終わったセールの分類にも当てはまってしまう
+    if c.get("node"):
+        return c["node"] in (item.get("node_ids") or {}) or c["node"] in (item.get("nids") or [])
     return any(c["key"] in n for n in (item.get("nodes") or []))
