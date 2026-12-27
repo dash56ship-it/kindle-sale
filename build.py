@@ -275,7 +275,7 @@ def main():
             "img": next((v["i"] for v in vols if v["i"]), None),
             "min": min(prices),
             "max": max(prices),
-            "off": max((v["s"] or 0) for v in vols),
+            "off": min(99, max((v["s"] or 0) for v in vols)),  # 1円の本が「100%OFF」と出ないように
             "ptr": max(((v["pt"] * 100 // v["p"]) if v["p"] else 0) for v in vols),
             "range": [min(nums), max(nums)] if nums else None,
             "sum": sum(prices),
