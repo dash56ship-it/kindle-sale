@@ -14,7 +14,7 @@ def load_campaigns():
             for line in f:
                 if not line.strip() or line.startswith("#"):
                     continue
-                parts = [p.strip() for p in line.split("|")] + ["", "", "", "", "", "", ""]
+                parts = [p.strip() for p in line.split("|")] + ["", "", "", "", "", "", "", ""]
                 name, key, end_s, node = parts[0], parts[1], parts[2], parts[3]
                 if not name or not key:
                     continue
@@ -33,6 +33,7 @@ def load_campaigns():
                             "coupon": int(parts[5]) if parts[5] else 0,
                             "off": int(parts[6]) if parts[6] else 0,
                             "words": parts[7].split(),
+                            "pt": int(parts[8]) if parts[8] else 0,
                             "end": f"{end.month}/{end.day}" if end and not unsure else ""})
     except FileNotFoundError:
         pass
@@ -71,6 +72,8 @@ def in_campaign(c, item):
         cheap_book = not paper and price <= 400 and pages.isdigit() and int(pages) >= 120
         if not (price <= 110 or cheap_book or (paper and (paper - price) / paper * 100 >= c["off"])):
             return False
+    if c.get("pt") and (item.get("points") or 0) * 100 < c["pt"] * (item.get("price") or 0):  # ポイント還元が○%以上の本だけ
+        return False
     # 分類IDがあるときは、IDだけで判定する。
     # 名前で見ると「Amazonマンガ毎週末セール 8月第4週」のような、終わったセールの分類にも当てはまってしまう
     if c.get("node"):

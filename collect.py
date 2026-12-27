@@ -422,6 +422,9 @@ def main():
                          (1 * YEN, (top - 2) * YEN)]
                 jobs = [(q, lo, hi, "wide") for q in WIDE_QUERIES for lo, hi in bands]
                 limit = WIDE_CALLS
+            elif c["pt"]:  # ポイント還元のセール。小説なども混ざるので、マンガの分類が付いた本だけ
+                jobs = [(q, None, None, "wide") for q in c["words"]]
+                limit = CAMPAIGN_CALLS
             elif c["off"]:
                 qs = OFF_QUERIES if "カドカワ" in c["key"] else MIXED_QUERIES
                 jobs = [(q, lo * YEN, hi * YEN, "wide") for lo, hi in OFF_BANDS for q in qs]
