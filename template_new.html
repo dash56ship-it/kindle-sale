@@ -43,6 +43,9 @@
   .shelf{padding:14px 0 18px}
   .shelf:nth-of-type(4n+1){background:#f7c9d4}.shelf:nth-of-type(4n+2){background:#c9e4de}.shelf:nth-of-type(4n+3){background:#f6e3a1}.shelf:nth-of-type(4n){background:#ccd9f2}
   .shelf{color:#1c1c1c}
+  .shelf.soon{background:var(--r);color:#fff}.shelf.soon .v{color:#fff}.shelf.soon .sub{white-space:pre-line}
+  .tag{display:inline-block;font-size:.72rem;font-weight:700;background:#fff;color:#1c1c1c;padding:1px 5px;margin:2px 4px 0 0}
+  .ended{background:var(--r);color:#fff;padding:8px 12px;margin-top:8px;font-weight:700}
   .shelf .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
   .shelf h2{font-size:1.2rem;font-weight:900;line-height:1.3}
   .shelf .all{flex:none;font-size:.84rem;font-weight:700;text-underline-offset:3px}
@@ -50,7 +53,7 @@
   .shelf .row{gap:10px;scroll-snap-type:x proximity;scroll-padding-left:16px}
   .shelf .it{flex:none;width:108px;text-decoration:none;scroll-snap-align:start}
   .shelf .it .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-  .shelf .p{font-size:1.06rem;font-weight:900;letter-spacing:-.02em;white-space:nowrap;line-height:1.35}
+  .shelf .p{display:block;font-size:1.06rem;font-weight:900;letter-spacing:-.02em;white-space:nowrap;line-height:1.35}
   .cover{display:block;aspect-ratio:5/7;background:#eef0f8;overflow:hidden}
   .cover img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
   .cover span{display:block;padding:10px;font-size:.84rem;font-weight:700}
@@ -109,7 +112,7 @@ gtag('config', 'G-T14VY4VRCK');
 <header>
   <div class="in"><h1><a href="/">漫画の窓口</a></h1><input id="q" class="q" type="search" placeholder="作品名・作者名" aria-label="作品名・作者名でさがす"></div>
   <nav class="row" id="tabs">
-    <button data-f="home">売り場</button><button data-f="all">全部</button><button data-f="cheap">110円以下</button><button data-f="off">半額以上</button><button data-f="pt">ポイント還元</button><button data-f="bulk">まとめ買い向き</button>
+    <button data-f="home">売り場</button><button data-f="soon">もうすぐ終わる</button><button data-f="all">全部</button><button data-f="cheap">110円以下</button><button data-f="off">半額以上</button><button data-f="pt">ポイント還元</button><button data-f="bulk">まとめ買い向き</button>
   </nav>
 </header>
 __LEAD__
@@ -153,6 +156,13 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const yen = n => n.toLocaleString("ja-JP") + "円";
 const REL = 'target="_blank" rel="nofollow sponsored noopener"';
 
+/* 残り日数（日本時間）。0=今日まで、1=明日まで、マイナス=終了。更新の合間に日付が変わっても正しく出る */
+const TODAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const left = c => c.until ? Math.round((Date.parse(c.until) - Date.parse(TODAY)) / 864e5) : 999;
+const leftText = c => ["今日まで", "明日まで", "あと2日"][left(c)] || c.end + "まで";
+const SOON = D.campaigns.map((c, i) => ({c, i})).filter(x => x.c.count > 0 && left(x.c) >= 0 && left(x.c) <= 2)
+  .sort((a, b) => left(a.c) - left(b.c)).map(x => x.i);
+
 function match(s) {
   if (genre !== null && !s.g.includes(genre)) return false;
   if (camp === null && !s.s) return false;
@@ -161,6 +171,7 @@ function match(s) {
   if (filter === "cheap") return s.min > 0 && s.min <= 110;
   if (filter === "off") return s.off >= 50 || s.cp >= 50;
   if (filter === "pt") return s.ptr >= rate;
+  if (filter === "soon") return s.c.some(i => SOON.includes(i));
   if (filter === "bulk") return s.vols.length >= D.bulk;
   return true;
 }
@@ -205,21 +216,26 @@ function card(s, i) {
 }
 
 /* ---- 売り場（トップページ） ---- */
-function shelf(title, sub, href, list) {
+function shelf(title, sub, href, list, cls = "", limit = null) {
   if (!list.length) return "";
-  return `<section class="shelf"><div class="wrap"><div class="top"><h2>${esc(title)}</h2><a class="all" href="${esc(href)}">すべて見る</a></div><p class="sub">${esc(sub)}</p></div>
-    <div class="row">${list.slice(0, 15).map(s => `<a class="it" href="${esc(s.vols[0].u)}" ${REL}>${cover(s)}<span class="n">${esc(s.n)}</span><span class="v">${esc(volText(s).replace(/（.*/, "")) || "&nbsp;"}</span><span class="p">${shortPrice(s)}</span></a>`).join("")}</div></section>`;
+  return `<section class="shelf ${cls}"><div class="wrap"><div class="top"><h2>${esc(title)}</h2><a class="all" href="${esc(href)}">すべて見る</a></div><p class="sub">${esc(sub)}</p></div>
+    <div class="row">${list.slice(0, 15).map(s => `<a class="it" href="${esc(s.vols[0].u)}" ${REL}>${cover(s)}<span class="n">${esc(s.n)}</span><span class="v">${esc(volText(s).replace(/（.*/, "")) || "&nbsp;"}</span><span class="p">${shortPrice(s)}</span>${s.ptr >= 20 ? `<span class="tag">${s.ptr}%還元</span>` : ""}${limit ? `<span class="tag">${esc(limit(s))}</span>` : ""}</a>`).join("")}</div></section>`;
 }
 function renderHome() {
   if ($("home").childElementCount) return;
   /* 前に出す作品（メインのレーベルと推し）が先。その中では新着、巻数の多い順 */
   const pick = f => D.series.filter(f).sort((a, b) => a.r - b.r || b.new - a.new || b.vols.length - a.vols.length);
-  const camps = D.campaigns.map((c, i) => ({...c, i})).filter(c => c.count > 0).map(c =>
+  const camps = D.campaigns.map((c, i) => ({...c, i})).filter(c => c.count > 0 && left(c) >= 0).map(c =>
     shelf(c.name, [c.end ? c.end + "まで" : "", c.count + "作品", c.coupon ? "価格はクーポン使用前" : ""].filter(Boolean).join("　"), `/c/${c.id}/`, pick(s => s.c.includes(c.i))));
   const pt = pick(s => s.s && s.ptr >= 50), nw = pick(s => s.s && s.new), ch = pick(s => s.s && s.min > 0 && s.min <= 110);
   const rest = [shelf("ポイント50%以上還元", pt.length + "作品", "/?tab=pt&rate=50", pt), shelf("110円以下", ch.length + "作品", "/?tab=cheap", ch),
                 shelf("新しく入った作品", nw.length + "作品", "/?tab=all", nw)];
-  const all = [...camps, ...rest].filter(Boolean);
+  /* もうすぐ終わるセール: セールごとに順番に1作品ずつ出して、かたよらないようにする */
+  const queues = SOON.map(i => pick(s => s.c.includes(i))), mixed = [];
+  for (let k = 0; k < 15; k++) queues.forEach(q => { if (q[k] && !mixed.includes(q[k])) mixed.push(q[k]); });
+  const soonOf = s => leftText(D.campaigns[SOON.find(i => s.c.includes(i))]);
+  const soon = shelf("もうすぐ終わる", SOON.map(i => `${D.campaigns[i].name}　${leftText(D.campaigns[i])}`).join("\n"), "/?tab=soon", mixed, "soon", soonOf);
+  const all = [soon, ...camps, ...rest].filter(Boolean);
   $("home").innerHTML = all.join("") + `<div class="home-end"><button class="big" type="button" id="toall">全部の作品を見る（${D.series.filter(s => s.s).length.toLocaleString("ja-JP")}作品）</button></div>`;
   const first = $("home").querySelector(".shelf");
   if ($("ban").content.querySelector(".banner")) first ? first.after($("ban").content.cloneNode(true)) : $("home").prepend($("ban").content.cloneNode(true));
@@ -273,6 +289,7 @@ function go(toHome) {
 }
 
 const TAB_TEXT = {
+  soon: "もうすぐ終わるKindleマンガセール",
   cheap: "110円以下のKindleマンガセールまとめ",
   off: "50%OFF以上のKindleマンガセールまとめ",
   bulk: "まとめ買いがお得なKindleマンガセール",
@@ -319,7 +336,7 @@ function updateShare(count) {
 
 function readQuery() {
   const p = new URLSearchParams(location.search), tab = p.get("tab"), r = Number(p.get("rate")), c = p.get("c"), g = p.get("g");
-  filter = ["cheap", "off", "pt", "bulk"].includes(tab) ? tab : "all";
+  filter = ["soon", "cheap", "off", "pt", "bulk"].includes(tab) ? tab : "all";
   rate = [20, 30, 50, 70].includes(r) ? r : 20;
   const ci = c ? D.campaigns.findIndex(x => x.id === c && x.count > 0) : -1;
   camp = ci >= 0 ? ci : ON_CAMP ? D.preset : null;
@@ -332,7 +349,9 @@ function readQuery() {
 
 /* ---- 操作 ---- */
 $("tabs").insertAdjacentHTML("beforeend", D.genres.map((g, i) => g.count > 0 ? `<button data-g="${i}">${esc(g.name)}</button>` : "").join(""));
-$("sales").innerHTML = D.campaigns.map((c, i) => c.count > 0 ? `<a href="/c/${esc(c.id)}/"${i === D.preset ? ' class="on" aria-current="page"' : ""}>${esc(c.name)}<small>${c.end ? esc(c.end) + "まで" : c.count + "作品"}</small></a>` : "").join("");
+if (!SOON.length) document.querySelector('#tabs [data-f="soon"]').remove();
+if (ON_CAMP && left(D.campaigns[D.preset]) < 0) document.querySelector(".lead").insertAdjacentHTML("beforeend", '<p class="ended">このセールは終了しました。<a href="/">今やっているセールを見る</a></p>');
+$("sales").innerHTML = D.campaigns.map((c, i) => c.count > 0 && left(c) >= 0 ? `<a href="/c/${esc(c.id)}/"${i === D.preset ? ' class="on" aria-current="page"' : ""}>${esc(c.name)}<small>${c.end ? esc(c.end) + "まで" : c.count + "作品"}</small></a>` : "").join("");
 $("tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.f === "home") return go(true);

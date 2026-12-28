@@ -34,6 +34,7 @@ def load_campaigns():
                             "off": int(parts[6]) if parts[6] else 0,
                             "words": parts[7].split(),
                             "pt": int(parts[8]) if parts[8] else 0,
+                            "until": end.isoformat() if end and not unsure else "",  # 残り日数の計算用
                             "end": f"{end.month}/{end.day}" if end and not unsure else ""})
     except FileNotFoundError:
         pass
