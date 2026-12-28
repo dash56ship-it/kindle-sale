@@ -386,7 +386,7 @@ def main():
                 page = f.read()
             for old, new in (("#ff5a36", "#17204a"), ("#fff8ef", "#ffffff"), ("#2b2118", "#17204a"), ("#f0e3d3", "#d8dbe8"),
                              ("#7a6a5c", "#5d6484"), ("#ffb300", "#ffdd2d"), ("M+PLUS+Rounded+1c:wght@500;700;800", "Noto+Sans+JP:wght@500;700;900"),
-                             ("M PLUS Rounded 1c", "Noto Sans JP"), ("ogp-v3", "ogp-v5")):
+                             ("M PLUS Rounded 1c", "Noto Sans JP"), ("ogp-v3", "ogp-v6")):
                 page = page.replace(old, new)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(page)
