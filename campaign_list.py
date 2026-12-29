@@ -6,16 +6,17 @@ PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "campaigns.txt")
 
 
 def load_list(name):
-    """手作りの対象リスト（1行に「作品名 | 最初の巻-最後の巻 | ◯冊」）を読む: [(作品名, 最初, 最後, 冊数), ...]
-    冊数は「何冊かは分かるが、どの巻かは分からない」ときだけ書く。書いてなければ 0"""
+    """手作りの対象リスト（1行に「作品名 | 最初の巻-最後の巻 | ◯冊 | 作者名」）を読む: [(作品名, 最初, 最後, 冊数, 作者名), ...]
+    冊数は「何冊かは分かるが、どの巻かは分からない」ときだけ書く。書いてなければ 0
+    作者名は、作品名だけでは検索で見つからないときに書く"""
     out = []
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), encoding="utf-8") as f:
         for line in f:
             line = line.split("#")[0].strip()
             if "|" in line:
-                title, span, part = ([x.strip() for x in line.split("|")] + [""])[:3]
+                title, span, part, author = ([x.strip() for x in line.split("|")] + ["", ""])[:4]
                 lo, _, hi = span.partition("-")
-                out.append((title, int(lo), int(hi or lo), int(part.rstrip("冊") or 0)))
+                out.append((title, int(lo), int(hi or lo), int(part.rstrip("冊") or 0), author))
     return out
 
 
@@ -24,7 +25,7 @@ def list_entry(entries, item):
     from build import series_of  # build.py もこのファイルを使うので、使うときに読み込む
     import priority
     name, vol = series_of(item.get("title", ""))
-    if vol is None:
+    if vol is None or ("文庫" in item["title"] and "コミック" not in item["title"]):  # 同じ題名の小説版は入れない
         return None
     return next((e for e in entries if priority.norm(e[0]) == priority.norm(name) and e[1] <= vol <= e[2]), None)
 
