@@ -135,7 +135,7 @@ elif args[0] == "names":
         for it in call(SEARCH_URL, keywords=q.strip(), searchIndex="KindleStore", itemCount=10, sortBy="Featured"):
             print(line(it)[:90]); total += 1
             count.update({(n.get("id"), n.get("displayName")) for n in nodes(it)})
-    for (i, name), c in count.most_common(120):
+    for (i, name), c in count.most_common(400):
         print(f"   分類 {c}/{total}  {i}  {name}")
 elif args[0] == "node":
     for it in call(SEARCH_URL, browseNodeId=args[1], searchIndex="KindleStore", itemCount=10,
