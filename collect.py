@@ -386,6 +386,43 @@ def save(path, data):
         json.dump(data, f, ensure_ascii=False, indent=1)
 
 
+def collect_list(token, tag, entries, excludes, found):
+    """手作りの対象リスト [(作品名, 最初の巻, 最後の巻), ...] の本を集めて found に足す。増えた冊数を返す"""
+    start = len(found)
+    for title, first, last in entries:
+        words = re.sub(r"[-‐－~～〜\s]+", " ", title).strip()  # 記号が検索のじゃまをしないように外す
+        got = set()
+
+        def grab(query, page, sort):
+            items = search(token, tag, query, page, sort) or []
+            time.sleep(1.1)
+            hit = 0
+            for p in filter(None, map(pick, items)):
+                if not in_list([(title, first, last)], p) or skip(p, excludes):
+                    continue
+                hit += 1
+                got.add(series_of(p["title"])[1])
+                found.setdefault(p["asin"], p)
+            return len(items), hit
+
+        want = set(range(first, last + 1))
+        for sort in ("Featured", "NewestArrivals"):
+            empty = 0
+            for page in range(1, 11):
+                size, hit = grab(words, page, sort)
+                empty = 0 if hit else empty + 1
+                if size < 10 or empty >= 3 or got >= want:
+                    break
+            if got >= want:
+                break
+        for n in sorted(want - got)[:40]:
+            if n not in got:
+                grab(f"{words} {n}", 1, "Featured")
+        lack = sorted(want - got)
+        print(f"  {title}: {len(got)} / {len(want)} 巻" + (f"  見つからない巻 {lack}" if lack else ""))
+    return len(found) - start
+
+
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
     token = get_token(env("CREATORS_CLIENT_ID"), env("CREATORS_CLIENT_SECRET"), env("CREATORS_VERSION"))
@@ -417,38 +454,7 @@ def main():
         if c["label"]:
             new = run(c["label"], "Featured", 10, "campaign", lo=c["price"] * YEN, hi=c["price"] * YEN)
         elif c["list"]:  # 手作りの対象リスト。作品名で探して、対象の巻だけを集める
-            new = 0
-            for title, first, last in c["list"]:
-                got = set()
-
-                def grab(query, page, sort):
-                    items = search(token, tag, query, page, sort) or []
-                    time.sleep(1.1)
-                    hit = 0
-                    for p in filter(None, map(pick, items)):
-                        if not in_list([(title, first, last)], p):
-                            continue
-                        hit += 1
-                        got.add(series_of(p["title"])[1])
-                        if p["asin"] not in found and not skip(p, excludes):
-                            found[p["asin"]] = p
-                    return len(items), hit
-
-                before = len(found)
-                for sort in ("Featured", "NewestArrivals"):
-                    empty = 0
-                    for page in range(1, 11):
-                        size, hit = grab(title, page, sort)
-                        empty = 0 if hit else empty + 1
-                        if size < 10 or empty >= 3 or len(got) >= last - first + 1:
-                            break
-                    if len(got) >= last - first + 1:
-                        break
-                for n in [n for n in range(first, last + 1) if n not in got][:40]:
-                    if n not in got:
-                        grab(f"{title} {n}", 1, "Featured")
-                new += len(found) - before
-                print(f"  {title}: {len(got)} / {last - first + 1} 巻")
+            new = collect_list(token, tag, c["list"], excludes, found)
         elif c["node"]:
             new, start = 0, calls
             if c["max"] and not c["words"]:

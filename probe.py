@@ -128,6 +128,13 @@ elif args[0] == "vols":
                         f"{' ★クーポン' if '224629869051' in ids else ''}")
         for t in sorted(rows):
             print("  ・" + t[:170])
+elif args[0] == "list":
+    # list ファイル名 … 手作りリストの作品を、本番と同じ集め方で試す
+    import collect
+    from campaign_list import load_list
+    found = {}
+    collect.collect_list(token, env("PARTNER_TAG"), load_list(args[1]), collect.load_exclude(), found)
+    print(f"合計 {len(found)} 冊 / APIを使った回数 {collect.calls}")
 elif args[0] == "series":
     # series 作品名 / 作品名 … 手作りリスト用。このサイトでの作品名のまとまりと、見つかった巻を表示
     from build import series_of
