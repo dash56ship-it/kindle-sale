@@ -183,6 +183,7 @@ function priceText(s) {
 }
 
 function volText(s) {
+  if (s.part) return `${s.part}冊が対象`;  /* どの巻かは分からない作品 */
   if (s.range && s.vols.length > 1) return `${s.range[0]}〜${s.range[1]}巻（${s.vols.length}冊）`;
   if (s.range) return `${s.range[0]}巻`;
   return s.vols.length > 1 ? `${s.vols.length}冊` : "";
@@ -372,7 +373,7 @@ $("list").addEventListener("click", e => {
   const b = e.target.closest("button[data-i]"); if (!b) return;
   const s = current[Number(b.dataset.i)];
   $("sheet").innerHTML = `<div class="sh"><div><h3>${esc(s.n)}</h3><p>${s.a.map(a => `<button type="button" class="au">${esc(a)}</button>`).join("")}</p>
-    <p>${s.vols.length}冊で${yen(s.sum)}${s.osum && s.osum > s.sum * 1.1 ? `（紙だと${yen(s.osum)}）` : ""}${s.cp ? "　クーポン使用前" : ""}</p></div><button type="button" class="x">閉じる</button></div>
+    <p>${s.vols.length}冊で${yen(s.sum)}${s.osum && s.osum > s.sum * 1.1 ? `（紙だと${yen(s.osum)}）` : ""}${s.cp ? "　クーポン使用前" : ""}</p>${s.part ? `<p>クーポンの対象は、このうち${s.part}冊。対象かどうかはAmazonの商品ページで確認してください</p>` : ""}</div><button type="button" class="x">閉じる</button></div>
     <ul>${s.vols.map(v => `<li><a href="${esc(v.u)}" ${REL}><span>${esc(v.v != null ? v.v + "巻" : v.t)}</span><b>${yen(v.p)}</b></a></li>`).join("")}</ul>`;
   $("sheet").showModal(); $("sheet").scrollTop = 0;
 });

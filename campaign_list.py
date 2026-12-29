@@ -6,23 +6,31 @@ PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "campaigns.txt")
 
 
 def load_list(name):
-    """手作りの対象リスト（1行に「作品名 | 最初の巻-最後の巻」）を読む: [(作品名, 最初, 最後), ...]"""
+    """手作りの対象リスト（1行に「作品名 | 最初の巻-最後の巻 | ◯冊」）を読む: [(作品名, 最初, 最後, 冊数), ...]
+    冊数は「何冊かは分かるが、どの巻かは分からない」ときだけ書く。書いてなければ 0"""
     out = []
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), encoding="utf-8") as f:
         for line in f:
             line = line.split("#")[0].strip()
             if "|" in line:
-                title, span = [x.strip() for x in line.rsplit("|", 1)]
+                title, span, part = ([x.strip() for x in line.split("|")] + [""])[:3]
                 lo, _, hi = span.partition("-")
-                out.append((title, int(lo), int(hi or lo)))
+                out.append((title, int(lo), int(hi or lo), int(part.rstrip("冊") or 0)))
     return out
 
 
-def in_list(entries, item):
+def list_entry(entries, item):
+    """この本が当てはまる行を返す（なければ None）"""
     from build import series_of  # build.py もこのファイルを使うので、使うときに読み込む
     import priority
     name, vol = series_of(item.get("title", ""))
-    return vol is not None and any(priority.norm(t) == priority.norm(name) and lo <= vol <= hi for t, lo, hi in entries)
+    if vol is None:
+        return None
+    return next((e for e in entries if priority.norm(e[0]) == priority.norm(name) and e[1] <= vol <= e[2]), None)
+
+
+def in_list(entries, item):
+    return list_entry(entries, item) is not None
 
 
 def load_campaigns():

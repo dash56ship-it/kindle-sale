@@ -387,9 +387,9 @@ def save(path, data):
 
 
 def collect_list(token, tag, entries, excludes, found):
-    """手作りの対象リスト [(作品名, 最初の巻, 最後の巻), ...] の本を集めて found に足す。増えた冊数を返す"""
+    """手作りの対象リスト [(作品名, 最初の巻, 最後の巻, 冊数), ...] の本を集めて found に足す。増えた冊数を返す"""
     start = len(found)
-    for title, first, last in entries:
+    for title, first, last, part in entries:
         words = re.sub(r"[-‐－~～〜\s]+", " ", title).strip()  # 記号が検索のじゃまをしないように外す
         got = set()
 
@@ -398,7 +398,7 @@ def collect_list(token, tag, entries, excludes, found):
             time.sleep(1.1)
             hit = 0
             for p in filter(None, map(pick, items)):
-                if not in_list([(title, first, last)], p) or skip(p, excludes):
+                if not in_list([(title, first, last, part)], p) or skip(p, excludes):
                     continue
                 hit += 1
                 got.add(series_of(p["title"])[1])

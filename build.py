@@ -19,7 +19,7 @@ from urllib.parse import quote
 import requests
 
 import priority
-from campaign_list import in_campaign, load_banners, load_campaigns
+from campaign_list import in_campaign, list_entry, load_banners, load_campaigns
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data", "items.json")
@@ -200,7 +200,7 @@ def main():
         name, vol = series_of(x["title"])
         key = grouper.key(x["title"], x.get("authors"))
         g = groups.setdefault(key, {"names": Counter(), "old": set(), "authors": x.get("authors") or [], "vols": [], "camp": set(),
-                                    "sale": False, "coupon": 0, "genre": set(), "rank": 1, "fav": False})
+                                    "sale": False, "coupon": 0, "part": 0, "genre": set(), "rank": 1, "fav": False})
         g["fav"] = g["fav"] or priority.is_favorite(x)
         g["names"][name] += 1
         g["old"].add((split_title(x["title"])[0], (x.get("authors") or [""])[0]))  # NEWの記録に使う名前
@@ -209,6 +209,9 @@ def main():
         g["genre"].update(i for i, name in enumerate(GENRES) if name in (x.get("nodes") or []))
         coupon = max([campaigns[i]["coupon"] for i in camp], default=0)
         g["coupon"] = max(g["coupon"], coupon)
+        for i in camp:  # 「◯冊だけ対象（どの巻かは不明）」の作品
+            if campaigns[i].get("list"):
+                g["part"] = list_entry(campaigns[i]["list"], x)[3]
         g["sale"] = g["sale"] or is_sale(x) or coupon > 0
         g["vols"].append({
             "v": vol,
@@ -283,6 +286,7 @@ def main():
             "c": sorted(g["camp"]),
             "s": g["sale"],
             "cp": g["coupon"],
+            "part": g["part"],
             "r": g["rank"],
             "g": sorted(g["genre"]),
             "t": first,
