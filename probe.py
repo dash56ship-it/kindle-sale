@@ -128,6 +128,29 @@ elif args[0] == "vols":
                         f"{' ★クーポン' if '224629869051' in ids else ''}")
         for t in sorted(rows):
             print("  ・" + t[:170])
+elif args[0] == "series":
+    # series 作品名 / 作品名 … 手作りリスト用。このサイトでの作品名のまとまりと、見つかった巻を表示
+    from build import series_of
+    BASE["resources"] = BASE["resources"] + ["itemInfo.byLineInfo"]
+    for q in " ".join(args[1:]).split("/"):
+        got = {}
+        for page in range(1, 6):
+            items = call(SEARCH_URL, searchIndex="KindleStore", itemCount=10, itemPage=page, keywords=q.strip(), sortBy="Featured")
+            got.update({i.get("asin"): i for i in items})
+            if len(items) < 10:
+                break
+        groups = {}
+        for it in got.values():
+            info = it.get("itemInfo") or {}
+            title = (info.get("title") or {}).get("displayValue") or ""
+            who = ((info.get("byLineInfo") or {}).get("contributors") or [{}])[0].get("name")
+            p = ((((it.get("offersV2") or {}).get("listings") or [{}])[0].get("price") or {}).get("money") or {}).get("amount")
+            name, vol = series_of(title)
+            groups.setdefault((name, who), []).append((vol or 0, p, title))
+        print(f"【{q.strip()}】 {len(got)}冊")
+        for (name, who), v in sorted(groups.items(), key=lambda x: -len(x[1]))[:6]:
+            v.sort(key=lambda x: x[0])
+            print(f"  ・{name} ｜ {who} ｜ 巻 {[x[0] for x in v]} ｜ {v[0][1]}〜{v[-1][1]}円 ｜ 例 {v[-1][2]}"[:420])
 elif args[0] == "diff":
     # diff 作品名 対象の最初の巻-最後の巻 / … … 対象の巻には付いていて、対象外の巻には付いていない分類を探す
     import re
