@@ -128,6 +128,38 @@ elif args[0] == "vols":
                         f"{' ★クーポン' if '224629869051' in ids else ''}")
         for t in sorted(rows):
             print("  ・" + t[:170])
+elif args[0] == "diff":
+    # diff 作品名 対象の最初の巻-最後の巻 / … … 対象の巻には付いていて、対象外の巻には付いていない分類を探す
+    import re
+    import unicodedata
+    pos, neg, names = Counter(), Counter(), {}
+    n_pos = n_neg = 0
+    for q in " ".join(args[1:]).split("/"):
+        word, span = q.strip().rsplit(" ", 1)
+        lo, hi = map(int, span.split("-"))
+        seen = {}
+        for page in range(1, 8):
+            items = call(SEARCH_URL, searchIndex="KindleStore", itemCount=10, itemPage=page, keywords=word, sortBy="Featured")
+            seen.update({i.get("asin"): i for i in items})
+            if len(items) < 10:
+                break
+        a = b = 0
+        for it in seen.values():
+            title = unicodedata.normalize("NFKC", ((it.get("itemInfo") or {}).get("title") or {}).get("displayValue") or "")
+            m = re.match(re.escape(unicodedata.normalize("NFKC", word)) + r"[ ]*\(?(\d+)\)?(?: |$)", title)
+            if not m:
+                continue
+            ids = {n.get("id") for n in nodes(it)}
+            names.update({n.get("id"): n.get("displayName") for n in nodes(it)})
+            if lo <= int(m.group(1)) <= hi:
+                pos.update(ids); n_pos += 1; a += 1
+            else:
+                neg.update(ids); n_neg += 1; b += 1
+        print(f"【{word}】 対象 {a}冊 / 対象外 {b}冊")
+    rank = sorted(pos, key=lambda i: neg[i] / max(n_neg, 1) - pos[i] / max(n_pos, 1))
+    print(f"全体: 対象 {n_pos} / 対象外 {n_neg}")
+    for i in rank[:40]:
+        print(f"   候補 対象 {pos[i]}/{n_pos} 対象外 {neg[i]}/{n_neg}  {i}  {names[i]}")
 elif args[0] == "names":
     # names 言葉 / 言葉 ... … 言葉ごとに10冊見て、付いている分類を多い順に表示（新しいセールの分類ID探し用）
     count, total = Counter(), 0
