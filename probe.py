@@ -125,7 +125,7 @@ elif args[0] == "vols":
             ids = {str(n.get("id")) for n in nodes(it)}
             rows.append(f"{(info.get('title') or {}).get('displayValue')} ｜ {' / '.join(who)} ｜ "
                         f"{(pr.get('money') or {}).get('amount')}円 紙{((pr.get('savingBasis') or {}).get('money') or {}).get('amount')} {pages}p"
-                        f"{' ★クーポン' if '225471779051' in ids else ''}")
+                        f"{' ★クーポン' if '224629869051' in ids else ''}")
         for t in sorted(rows):
             print("  ・" + t[:170])
 elif args[0] == "names":
