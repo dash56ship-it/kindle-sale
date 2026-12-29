@@ -23,7 +23,7 @@ import requests
 
 import priority
 from build import Grouper, author_set, same_series, series_of
-from campaign_list import in_campaign, load_campaigns
+from campaign_list import in_campaign, in_list, load_campaigns
 from amazon_api import MARKETPLACE, env, get_token
 
 SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
@@ -330,6 +330,8 @@ def incomplete_series(found, campaigns):
     tasks = []
     for order, vols in enumerate(groups.values()):
         key = (series_of(vols[0]["title"])[0], set().union(*(author_set(p["authors"]) for p in vols)))
+        if any(c["list"] and in_campaign(c, p) for c in campaigns for p in vols):
+            continue  # 手作りリストの作品は、もうそろえてある
         camps = [c for c in campaigns if c["node"] and any(in_campaign(c, p) for p in vols)]
         coupon = next((c for c in camps if c["coupon"]), None)
         c = coupon or (camps[0] if camps else None)
@@ -414,6 +416,39 @@ def main():
     for c in load_campaigns():
         if c["label"]:
             new = run(c["label"], "Featured", 10, "campaign", lo=c["price"] * YEN, hi=c["price"] * YEN)
+        elif c["list"]:  # 手作りの対象リスト。作品名で探して、対象の巻だけを集める
+            new = 0
+            for title, first, last in c["list"]:
+                got = set()
+
+                def grab(query, page, sort):
+                    items = search(token, tag, query, page, sort) or []
+                    time.sleep(1.1)
+                    hit = 0
+                    for p in filter(None, map(pick, items)):
+                        if not in_list([(title, first, last)], p):
+                            continue
+                        hit += 1
+                        got.add(series_of(p["title"])[1])
+                        if p["asin"] not in found and not skip(p, excludes):
+                            found[p["asin"]] = p
+                    return len(items), hit
+
+                before = len(found)
+                for sort in ("Featured", "NewestArrivals"):
+                    empty = 0
+                    for page in range(1, 11):
+                        size, hit = grab(title, page, sort)
+                        empty = 0 if hit else empty + 1
+                        if size < 10 or empty >= 3 or len(got) >= last - first + 1:
+                            break
+                    if len(got) >= last - first + 1:
+                        break
+                for n in [n for n in range(first, last + 1) if n not in got][:40]:
+                    if n not in got:
+                        grab(f"{title} {n}", 1, "Featured")
+                new += len(found) - before
+                print(f"  {title}: {len(got)} / {last - first + 1} 巻")
         elif c["node"]:
             new, start = 0, calls
             if c["max"] and not c["words"]:

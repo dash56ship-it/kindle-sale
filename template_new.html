@@ -195,10 +195,10 @@ function shortPrice(s) {
   return t;
 }
 const cover = s => `<span class="cover">${s.img ? `<img src="${esc(s.img)}" alt="" loading="lazy">` : `<span>${esc(s.n)}</span>`}</span>`;
-const cpName = n => n === 50 ? "クーポンで半額" : `クーポンで${n}%OFF`;
+const cpName = n => n === 1 ? "クーポンで割引" : n === 50 ? "クーポンで半額" : `クーポンで${n}%OFF`;
 
 function card(s, i) {
-  const cp = s.cp > s.off;
+  const cp = s.cp === 1 ? s.off < 50 : s.cp > s.off;  /* 1 は「割引率が作品ごとに違うクーポン」 */
   const label = cp ? cpName(s.cp)
     : s.off > 0 && s.ptr >= 20 ? `${s.off}%OFF ${s.ptr}%還元`
     : s.ptr >= 20 ? `${s.ptr}%ポイント還元`

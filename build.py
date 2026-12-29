@@ -294,7 +294,7 @@ def main():
     for i, c in enumerate(campaigns):
         c["count"] = sum(1 for s in series if i in s["c"])
         c["id"] = hashlib.md5(c["name"].encode("utf-8")).hexdigest()[:6]  # 共有URL用の短い名前
-        for k in ("node", "label", "price", "key", "max", "off", "words", "pt"):
+        for k in ("node", "label", "price", "key", "max", "off", "words", "pt", "list"):
             c.pop(k, None)
     genres = [{"name": n.replace("マンガ", ""), "count": sum(1 for s in series if s["s"] and i in s["g"])}
               for i, n in enumerate(GENRES)]
@@ -359,7 +359,7 @@ def main():
                 f"価格は{data['updated']}時点のものです。")
         lead = (f'<section class="lead"><h2>{html.escape(c["name"])}</h2>'
                 f'<p>{html.escape(until + "開催中・" if until else "")}対象{c["count"]}作品</p>'
-                + (f'<p>Amazonの商品ページでクーポンを適用すると{c["coupon"]}%OFF。表示価格はクーポン使用前です</p>' if c["coupon"] else "") +
+                + (f'<p>Amazonの商品ページでクーポンを適用すると{"割引になります。割引率は作品ごとに違い、クーポンは予告なく終わることがあります" if c["coupon"] == 1 else str(c["coupon"]) + "%OFF"}。表示価格はクーポン使用前です</p>' if c["coupon"] else "") +
                 f'<a href="/">← すべてのセールを見る</a></section>')
         urls.append(write_page(f"c/{c['id']}", page_series, title, desc, lead, preset=i))
 

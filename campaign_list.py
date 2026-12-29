@@ -5,6 +5,26 @@ from datetime import date, datetime, timedelta, timezone
 PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "campaigns.txt")
 
 
+def load_list(name):
+    """手作りの対象リスト（1行に「作品名 | 最初の巻-最後の巻」）を読む: [(作品名, 最初, 最後), ...]"""
+    out = []
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), encoding="utf-8") as f:
+        for line in f:
+            line = line.split("#")[0].strip()
+            if "|" in line:
+                title, span = [x.strip() for x in line.rsplit("|", 1)]
+                lo, _, hi = span.partition("-")
+                out.append((title, int(lo), int(hi or lo)))
+    return out
+
+
+def in_list(entries, item):
+    from build import series_of  # build.py もこのファイルを使うので、使うときに読み込む
+    import priority
+    name, vol = series_of(item.get("title", ""))
+    return vol is not None and any(priority.norm(t) == priority.norm(name) and lo <= vol <= hi for t, lo, hi in entries)
+
+
 def load_campaigns():
     """今日やっているキャンペーンだけ返す（終了日を過ぎたものは返さない）"""
     today = datetime.now(timezone(timedelta(hours=9))).date()
@@ -34,6 +54,7 @@ def load_campaigns():
                             "off": int(parts[6]) if parts[6] else 0,
                             "words": parts[7].split(),
                             "pt": int(parts[8]) if parts[8] else 0,
+                            "list": load_list(key[5:]) if key.startswith("list:") else None,
                             "until": end.isoformat() if end and not unsure else "",  # 残り日数の計算用
                             "end": f"{end.month}/{end.day}" if end and not unsure else ""})
     except FileNotFoundError:
@@ -62,6 +83,8 @@ def load_banners():
 
 def in_campaign(c, item):
     """その本がキャンペーンの対象か"""
+    if c.get("list") is not None:
+        return in_list(c["list"], item)
     if c.get("label"):
         return c["label"] in item.get("title", "") and item.get("price") == c["price"]
     if c.get("max") is not None and item.get("price", 0) > c["max"]:
