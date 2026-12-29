@@ -135,6 +135,12 @@ elif args[0] == "list":
     found = {}
     collect.collect_list(token, env("PARTNER_TAG"), load_list(args[1]), collect.load_exclude(), found)
     print(f"合計 {len(found)} 冊 / APIを使った回数 {collect.calls}")
+elif args[0] == "articles":
+    # articles … 読みもの（下書きも含む）で紹介している本が、正しく取れるか試す
+    import collect
+    os.makedirs(collect.DATA_DIR, exist_ok=True)
+    for k, b in collect.collect_article_books(token, env("PARTNER_TAG"), drafts=True).items():
+        print(f"・{k} {b['price']}円 表紙{'あり' if b['image'] else 'なし'} リンク{'ID入り' if 'tag=' in (b['url'] or '') else 'IDなし'} {b['title']}")
 elif args[0] == "series":
     # series 作品名 / 作品名 … 手作りリスト用。このサイトでの作品名のまとまりと、見つかった巻を表示
     from build import series_of

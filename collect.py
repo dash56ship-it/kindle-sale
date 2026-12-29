@@ -23,8 +23,9 @@ import requests
 
 import priority
 from build import Grouper, author_set, same_series, series_of
+from articles import load_articles
 from campaign_list import in_campaign, in_list, load_campaigns
-from amazon_api import MARKETPLACE, env, get_token
+from amazon_api import API_URL, MARKETPLACE, env, get_token
 
 SEARCH_URL = "https://creatorsapi.amazon/catalog/v1/searchItems"
 JST = timezone(timedelta(hours=9))
@@ -386,6 +387,30 @@ def save(path, data):
         json.dump(data, f, ensure_ascii=False, indent=1)
 
 
+def collect_article_books(token, tag, drafts=False):
+    """読みもの（記事）で紹介している本の、表紙と今の値段を集める。10冊で1回"""
+    global calls
+    asins = list(dict.fromkeys(w["asin"] for a in load_articles(drafts) for w in a["works"] if w["asin"]))
+    books = {}
+    for i in range(0, len(asins), 10):
+        calls += 1
+        try:
+            r = requests.post(API_URL, headers={"Authorization": f"Bearer {fresh_token(token)}", "Content-Type": "application/json",
+                                                "x-marketplace": MARKETPLACE},
+                              json={"itemIds": asins[i:i + 10], "itemIdType": "ASIN", "marketplace": MARKETPLACE,
+                                    "partnerTag": tag, "resources": RESOURCES}, timeout=30)
+            items = ((r.json().get("itemsResult") or {}).get("items") or []) if r.status_code == 200 else []
+        except (requests.RequestException, ValueError):
+            items = []
+        for p in filter(None, map(pick, items)):
+            books[p["asin"]] = {k: p[k] for k in ("title", "image", "price", "url")}
+        time.sleep(1.1)
+    if asins:
+        print(f"読みものの本: {len(books)} / {len(asins)} 冊")
+    save(os.path.join(DATA_DIR, "articles.json"), books)
+    return books
+
+
 def collect_list(token, tag, entries, excludes, found):
     """手作りの対象リスト [(作品名, 最初の巻, 最後の巻, 冊数, 作者名), ...] の本を集めて found に足す。増えた冊数を返す"""
     start = len(found)
@@ -450,6 +475,7 @@ def main():
                     new += 1
         return new
 
+    collect_article_books(token, tag)
     # 先にキャンペーン（期間限定なので優先）、そのあとレーベルごとに探す
     for c in load_campaigns():
         if c["label"]:
