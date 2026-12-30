@@ -8,6 +8,7 @@
                               条件は「言葉」か「@分類ID 言葉」。例: pt アクションコミックス / @3085855051 コミック
 """
 import os
+import re
 import sys
 import time
 from collections import Counter
@@ -141,6 +142,16 @@ elif args[0] == "articles":
     os.makedirs(collect.DATA_DIR, exist_ok=True)
     for k, b in collect.collect_article_books(token, env("PARTNER_TAG"), drafts=True).items():
         print(f"・{k} {b['price']}円 表紙{'あり' if b['image'] else 'なし'} リンク{'ID入り' if 'tag=' in (b['url'] or '') else 'IDなし'} {b['title']}")
+elif args[0] == "page":
+    # page c/9cc8dc … 公開中のセール別ページから、作品・巻・リンクの一覧を取り出す（APIは使わない）
+    import json
+    r = requests.get(f"https://sale.sokogaiiblog.com/{args[1]}/", timeout=30)
+    r.encoding = "utf-8"
+    d = json.loads(r.text.split('<script id="data" type="application/json">')[1].split("</script>")[0])
+    print("時点", d["updated"], len(d["series"]))
+    for s in d["series"]:
+        print("@@" + json.dumps({"n": s["n"], "a": s["a"], "c": s["c"], "min": s["min"], "max": s["max"],
+                                 "vols": [[v["v"], v["p"], v["t"], re.sub(r".*/dp/(\w+).*", r"\1", v["u"])] for v in s["vols"]]}, ensure_ascii=False))
 elif args[0] == "series":
     # series 作品名 / 作品名 … 手作りリスト用。このサイトでの作品名のまとまりと、見つかった巻を表示
     from build import series_of
