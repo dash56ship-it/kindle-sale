@@ -95,7 +95,7 @@ def in_campaign(c, item):
     if c.get("list") is not None:
         return in_list(c["list"], item)
     if c.get("label"):
-        return c["label"] in item.get("title", "") and item.get("price") == c["price"]
+        return any(l in item.get("title", "") for l in c["label"].split("/")) and item.get("price") == c["price"]
     if c.get("max") is not None and item.get("price", 0) > c["max"]:
         return False
     if c.get("off"):  # 割引されていない巻も混ざるセール: ○%以上安い本か、110円以下の本だけ

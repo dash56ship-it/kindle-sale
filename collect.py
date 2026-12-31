@@ -479,7 +479,10 @@ def main():
     # 先にキャンペーン（期間限定なので優先）、そのあとレーベルごとに探す
     for c in load_campaigns():
         if c["label"]:
-            new = run(c["label"], "Featured", 10, "campaign", lo=c["price"] * YEN, hi=c["price"] * YEN)
+            # レーベルは「/」で区切って何個でも書ける。複数あるときは対象も多いので、新しい順でも探す
+            labels = c["label"].split("/")
+            new = sum(run(q, sort, 10, "campaign", lo=c["price"] * YEN, hi=c["price"] * YEN)
+                      for q in labels for sort in (("Featured", "NewestArrivals") if len(labels) > 1 else ("Featured",)))
         elif c["list"]:  # 手作りの対象リスト。作品名で探して、対象の巻だけを集める
             new = collect_list(token, tag, c["list"], excludes, found)
         elif c["node"]:
