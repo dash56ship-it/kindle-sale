@@ -89,6 +89,7 @@ MANGA_NODE = re.compile(r"(マンガ|漫画|コミック|コミックス)$")
 CAMPAIGN_QUERIES = ["コミック", "マンガ", "ジャンプコミックスDIGITAL", "講談社コミックス",
                     "ヤングジャンプコミックスDIGITAL", "角川コミックス・エース"]
 CAMPAIGN_CALLS = 120  # 1つのキャンペーンに使うAPIの回数の上限
+POINT_SALE_CALLS = 200  # ポイント還元のキャンペーンは対象がとても多いので、多めに使う
 # 「100円以下」のように値段の上限があるキャンペーンは、出版社がばらばらで本も多いので、ジャンル × 値段で細かく分けて探す
 WIDE_QUERIES = ["少年マンガ", "青年マンガ", "女性マンガ", "コミック", "マンガ", "1巻"]
 WIDE_CALLS = 300
@@ -495,7 +496,7 @@ def main():
                 limit = WIDE_CALLS
             elif c["pt"]:  # ポイント還元のセール。小説なども混ざるので、マンガの分類が付いた本だけ
                 jobs = [(q, None, None, "wide") for q in c["words"]]
-                limit = CAMPAIGN_CALLS
+                limit = POINT_SALE_CALLS
             elif c["off"]:
                 qs = OFF_QUERIES if "カドカワ" in c["key"] else MIXED_QUERIES
                 jobs = [(q, lo * YEN, hi * YEN, "wide") for lo, hi in OFF_BANDS for q in qs]
