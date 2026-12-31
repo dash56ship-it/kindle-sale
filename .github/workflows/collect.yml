@@ -40,7 +40,8 @@ jobs:
             echo "$SKIP_UNTIL までお休み中"
             echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          last="$(gh run list -R "$GITHUB_REPOSITORY" -w collect.yml -s success -L 1 --json createdAt -q '.[0].createdAt')"
+          last="$(gh run list -R "$GITHUB_REPOSITORY" -w collect.yml -s success -L 1 --json updatedAt -q '.[0].updatedAt')"
+          # （始まった時刻ではなく終わった時刻で見る。GitHubの混雑で始まりが遅れた日に、予備まで動いてしまうのを防ぐ）
           # 直近3時間以内に更新できていればお休み（1回の更新でAPIをたくさん使うので、1日2回におさえる）
           if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 10800 ]; then
             echo "直近3時間以内（$last）に更新済みなので、今回はお休み"
