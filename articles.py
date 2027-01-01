@@ -43,8 +43,10 @@ def yen(n):
 def offer(work, book, series, campaigns):
     """帯の中身を返す: (色, 小さい文字, 値段, 下の説明)。セール中ならサイトの一覧と同じ内容、そうでなければ1巻の値段"""
     names = {priority.norm(work["site"]), priority.norm(work["name"])}
+    # 「原作：◯◯／漫画：◯◯」と書いてあるときは、どちらか1人でも合えば同じ作品とみなす
+    writers = [priority.norm(x.split("：")[-1]) for x in work["author"].split("／") if x.strip()]
     s = next((s for s in series if s["s"] and priority.norm(s["n"]) in names
-              and any(priority.norm(work["author"]) in priority.norm(a) for a in s["a"])), None)
+              and any(w in priority.norm(a) for a in s["a"] for w in writers)), None)
     if not s:
         return ("no", "1巻", yen(book["price"]), "") if book and book.get("price") else ("", "", "", "")
     many = len(s["vols"]) > 1
