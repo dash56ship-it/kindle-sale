@@ -2,6 +2,7 @@
 import html
 import json
 import os
+import re
 from urllib.parse import quote
 
 import priority
@@ -33,7 +34,7 @@ def load_articles(drafts=False):
                     (a["works"][-1]["text"] if a["works"] else a["lead"]).append(line)
         if a["状態"] == "公開" or drafts:
             out.append(a)
-    return sorted(out, key=lambda a: a["日付"], reverse=True)
+    return sorted(out, key=lambda a: (a["日付"], a["id"]), reverse=True)
 
 
 def yen(n):
@@ -69,19 +70,38 @@ def offer(work, book, series, campaigns):
     return color, label, price, vols + until + ("。クーポン使用前の価格" if color == "cp" else "")
 
 
-def work_html(i, w, book, series, campaigns, tag):
+def work_keys(w):
+    """作品名の照合用（全角・半角、大文字・小文字、空白の違いは無視する）"""
+    return {priority.norm(w["name"]), priority.norm(w["site"])}
+
+
+def related(w, here, arts, limit=2):
+    """その作品に関係する、ほかの記事を最大2本: 1. その作品が主役の記事  2. その作品が登場する記事"""
+    keys = work_keys(w)
+    others = [a for a in arts if a is not here]
+    hero = []
+    for a in others:
+        m = re.match(r"(.+?)好きにおすすめ", a["タイトル"])
+        if m and priority.norm(m.group(1)) in keys:
+            hero.append(a)
+    also = [a for a in others if a not in hero and any(keys & work_keys(x) for x in a["works"])]
+    return ([("この作品が好きなら", a) for a in hero] + [("この記事にも登場", a) for a in also])[:limit]
+
+
+def work_html(i, w, book, series, campaigns, tag, links=()):
     link = (book or {}).get("url") or f"https://www.amazon.co.jp/dp/{w['asin']}" + (f"?tag={quote(tag)}" if tag else "")
     link = html.escape(link)
     color, label, price, under = offer(w, book, series, campaigns)
     img = (book or {}).get("image")
     cover = f'<img src="{html.escape(img)}" alt="{html.escape(w["name"])} 1巻の表紙" loading="lazy">' if img else f"<span>{html.escape(w['name'])}</span>"
     obi = f'<span class="obi {color}"><small>{label}</small>{price}</span>' if price else ""
+    more = "".join(f'<p class="more">{label}：<a href="/r/{a["id"]}/">{html.escape(a["タイトル"])}</a></p>' for label, a in links)
     return f'''<section class="work">
   <a class="go" href="{link}" {REL}><span class="cover">{cover}</span>{obi}</a>
   <div class="head"><h2>{html.escape(w["name"])}</h2><p>{html.escape(w["author"])}{"　" + html.escape(w["total"]) if w["total"] else ""}</p>
   {f'<p class="on">{under}</p>' if under else ""}</div>
   <div class="text">{"".join(f"<p>{html.escape(t)}</p>" for t in w["text"])}
-  <a class="buy" href="{link}" {REL}>『{html.escape(w["name"])}』をAmazonで見る</a></div>
+  <a class="buy" href="{link}" {REL}>『{html.escape(w["name"])}』をAmazonで見る</a>{more}</div>
 </section>'''
 
 
@@ -105,7 +125,7 @@ def write_articles(out_dir, site_url, site_name, series, campaigns, updated, tag
             "__TITLE__": html.escape(a["タイトル"]), "__PAGE_URL__": html.escape(site_url + path),
             "__DESCRIPTION__": html.escape(("、".join(w["name"] for w in a["works"]) + "を紹介。今の値段とセール情報つき。")),
             "__LEAD__": "".join(f"<p>{html.escape(t)}</p>" for t in a["lead"]),
-            "__WORKS__": "\n".join(work_html(i, w, books.get(w["asin"]), series, campaigns, tag) for i, w in enumerate(a["works"], 1)),
+            "__WORKS__": "\n".join(work_html(i, w, books.get(w["asin"]), series, campaigns, tag, related(w, a, arts)) for i, w in enumerate(a["works"], 1)),
             "__OTHERS__": f"<h2>ほかの読みもの</h2><ul>{others}</ul>" if others else "",
             "__DATE__": f"{y}年{m}月{d}日", "__UPDATED__": html.escape(updated),
             "__SHARE_TEXT__": quote(a["タイトル"]), "__SITE_NAME__": html.escape(site_name), "__SITE_URL__": html.escape(site_url),
