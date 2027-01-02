@@ -349,10 +349,10 @@ def main():
     with open(NEW_TEMPLATE if new_design else TEMPLATE, encoding="utf-8") as f:
         template = f.read()
 
-    # 読みもの（記事）。公開中の記事があるときだけ、トップページにも案内を出す
+    # 読みもの（記事）。公開中の記事があるときだけ、上のタブに「読みもの」を出す
     articles = write_articles(OUT_DIR, SITE_URL, SITE_NAME, series, campaigns, data["updated"], tag,
                               drafts=bool(os.environ.get("SHOW_DRAFTS")))
-    common["reads"] = articles
+    template = template.replace("__READS_TAB__", '<a href="/r/">読みもの</a>' if articles else "")
     print(f"  読みもの: {len(articles)} ページ")
 
     # トップページ
@@ -374,7 +374,7 @@ def main():
                 f'<a href="/">← すべてのセールを見る</a></section>')
         urls.append(write_page(f"c/{c['id']}", page_series, title, desc, lead, preset=i))
 
-    urls += [SITE_URL + a["url"] for a in articles]
+    urls += [SITE_URL + a["url"] for a in ([{"url": "/r/"}] if articles else []) + articles]
     urls.append(SITE_URL + "/about/")
     write_kindle_plus(tag, urls)
     # 検索エンジン向けのサイトの地図

@@ -34,6 +34,7 @@
   .row{display:flex;overflow-x:auto;scrollbar-width:none}.row::-webkit-scrollbar{display:none}
   #tabs{gap:18px}
   #tabs button{flex:none;border:0;background:none;font-weight:700;font-size:.94rem;color:var(--sub);padding:9px 0 10px;cursor:pointer}
+  #tabs a{flex:none;text-decoration:none;font-weight:700;font-size:.94rem;color:var(--sub);padding:9px 0 10px}
   #tabs button.on{color:var(--ink);box-shadow:inset 0 -4px var(--y)}
   #rate,#sales{gap:8px;padding-top:12px}
   #rate button,#sales a{flex:none;border:0;background:#eef0f8;padding:8px 12px;font-size:.84rem;font-weight:700;text-decoration:none;line-height:1.35;cursor:pointer}
@@ -80,8 +81,6 @@
   .more,.empty{grid-column:1/-1;text-align:center;padding:10px 0}
   .big{display:block;width:100%;max-width:420px;margin:0 auto;border:0;background:var(--ink);color:#fff;font-weight:700;padding:14px;cursor:pointer}
   .home-end{padding:22px 16px}
-  .reads{padding-top:20px}.reads h2{font-size:1.2rem;font-weight:900}
-  .reads a{display:block;font-weight:700;padding:10px 0;border-bottom:1px solid var(--line);text-underline-offset:3px}
   .banners{padding-top:12px;padding-bottom:12px}
   .banner{display:block;text-decoration:none;padding:9px 0}.banner+.banner{border-top:1px solid var(--line)}
   .banner b{display:block;font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:3px}.banner span{font-size:.79rem;color:var(--sub)}
@@ -114,7 +113,7 @@ gtag('config', 'G-T14VY4VRCK');
 <header>
   <div class="in"><h1><a href="/">漫画の窓口</a></h1><input id="q" class="q" type="search" placeholder="作品名・作者名" aria-label="作品名・作者名でさがす"></div>
   <nav class="row" id="tabs">
-    <button data-f="home">売り場</button><button data-f="soon">もうすぐ終わる</button><button data-f="all">全部</button><button data-f="cheap">110円以下</button><button data-f="off">半額以上</button><button data-f="pt">ポイント還元</button><button data-f="bulk">まとめ買い向き</button>
+    <button data-f="home">売り場</button><button data-f="soon">もうすぐ終わる</button>__READS_TAB__<button data-f="all">全部</button><button data-f="cheap">110円以下</button><button data-f="off">半額以上</button><button data-f="pt">ポイント還元</button><button data-f="bulk">まとめ買い向き</button>
   </nav>
 </header>
 __LEAD__
@@ -239,8 +238,7 @@ function renderHome() {
   const soonOf = s => leftText(D.campaigns[SOON.find(i => s.c.includes(i))]);
   const soon = shelf("もうすぐ終わる", SOON.map(i => `${D.campaigns[i].name}　${leftText(D.campaigns[i])}`).join("\n"), "/?tab=soon", mixed, "soon", soonOf);
   const all = [soon, ...camps, ...rest].filter(Boolean);
-  const reads = (D.reads || []).length ? `<section class="wrap reads"><h2>読みもの</h2>${D.reads.slice(0, 5).map(r => `<a href="${esc(r.url)}">${esc(r.title)}</a>`).join("")}</section>` : "";
-  $("home").innerHTML = all.join("") + reads + `<div class="home-end"><button class="big" type="button" id="toall">全部の作品を見る（${D.series.filter(s => s.s).length.toLocaleString("ja-JP")}作品）</button></div>`;
+  $("home").innerHTML = all.join("") + `<div class="home-end"><button class="big" type="button" id="toall">全部の作品を見る（${D.series.filter(s => s.s).length.toLocaleString("ja-JP")}作品）</button></div>`;
   const first = $("home").querySelector(".shelf");
   if ($("ban").content.querySelector(".banner")) first ? first.after($("ban").content.cloneNode(true)) : $("home").prepend($("ban").content.cloneNode(true));
   $("toall").onclick = () => { filter = "all"; go(false); };

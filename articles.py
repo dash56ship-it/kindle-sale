@@ -115,7 +115,7 @@ def write_articles(out_dir, site_url, site_name, series, campaigns, updated, tag
     done = []
     for a in arts:
         path = f"/r/{a['id']}/"
-        others = "".join(f'<li><a href="/r/{o["id"]}/">{html.escape(o["タイトル"])}</a></li>' for o in arts if o is not a)
+        others = "".join(f'<li><a href="/r/{o["id"]}/">{html.escape(o["タイトル"])}</a></li>' for o in [o for o in arts if o is not a][:5])
         y, m, d = (int(x) for x in a["日付"].split("-"))
         page = template
         for key, value in {
@@ -123,7 +123,7 @@ def write_articles(out_dir, site_url, site_name, series, campaigns, updated, tag
             "__DESCRIPTION__": html.escape(("、".join(w["name"] for w in a["works"]) + "を紹介。今の値段とセール情報つき。")),
             "__LEAD__": "".join(f"<p>{html.escape(t)}</p>" for t in a["lead"]),
             "__WORKS__": "\n".join(work_html(i, w, books.get(w["asin"]), series, campaigns, tag, related(w, a, arts)) for i, w in enumerate(a["works"], 1)),
-            "__OTHERS__": f"<h2>ほかの読みもの</h2><ul>{others}</ul>" if others else "",
+            "__OTHERS__": f"<h2>ほかの読みもの</h2><ul>{others}</ul><a class=\"all\" href=\"/r/\">読みものをすべて見る</a>" if others else "",
             "__DATE__": f"{y}年{m}月{d}日", "__UPDATED__": html.escape(updated),
             "__SHARE_TEXT__": quote(a["タイトル"]), "__SITE_NAME__": html.escape(site_name), "__SITE_URL__": html.escape(site_url),
         }.items():
@@ -133,4 +133,43 @@ def write_articles(out_dir, site_url, site_name, series, campaigns, updated, tag
         with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
             f.write(page)
         done.append({"url": path, "title": a["タイトル"]})
+    if arts:
+        write_index(out_dir, site_url, site_name, arts, books, template)
     return done
+
+
+def write_index(out_dir, site_url, site_name, arts, books, template):
+    """読みものの一覧ページ /r/ を作る。記事が8本以上になったら、さがす欄も出す"""
+    def item(a):
+        covers = ""
+        for w in a["works"][:4]:
+            img = (books.get(w["asin"]) or {}).get("image")
+            covers += "<i>" + (f'<img src="{html.escape(img)}" alt="" loading="lazy">' if img else html.escape(w["name"])) + "</i>"
+        words = priority.norm(a["タイトル"] + "".join(w["name"] + w["author"] for w in a["works"]))
+        return f'<a class="item" href="/r/{a["id"]}/" data-w="{html.escape(words)}"><b>{html.escape(a["タイトル"])}</b><span>{covers}</span></a>'
+
+    find = """<input class="find" id="find" type="search" placeholder="作品名・作者名でさがす" aria-label="作品名・作者名でさがす">
+  <p id="none" hidden>見つかりませんでした。別の作品名でさがしてみてください。</p>
+  <script>
+  document.getElementById("find").oninput = e => {
+    const q = e.target.value.normalize("NFKC").replace(/[\\s・･]/g, "").toLowerCase();
+    let n = 0;
+    document.querySelectorAll(".item").forEach(x => { x.hidden = !x.dataset.w.includes(q); n += !x.hidden; });
+    document.getElementById("none").hidden = n > 0;
+  };
+  </script>""" if len(arts) >= 8 else ""
+    start, end = template.index("  <h1>"), template.index('  <div class="share">')
+    body = f"""  <h1>読みもの</h1>
+  <p class="sub">好きな漫画から、次に読む作品をさがせます。</p>
+  {find}
+  {"".join(item(a) for a in arts)}
+  <div class="end"><a class="big" href="/">今セール中の漫画を見る</a></div>
+"""
+    page = (template[:start] + body + template[end:]).replace("この記事を共有", "このページを共有").replace('content="article"', 'content="website"')
+    for key, value in {"__TITLE__": "読みもの", "__PAGE_URL__": html.escape(site_url + "/r/"),
+                       "__DESCRIPTION__": "「〇〇好きにおすすめの漫画」の一覧。好きな漫画から、次に読む作品をさがせます。",
+                       "__SHARE_TEXT__": quote(f"読みもの｜{site_name}"), "__SITE_NAME__": html.escape(site_name),
+                       "__SITE_URL__": html.escape(site_url)}.items():
+        page = page.replace(key, value)
+    with open(os.path.join(out_dir, "r", "index.html"), "w", encoding="utf-8") as f:
+        f.write(page)
