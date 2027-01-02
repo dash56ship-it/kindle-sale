@@ -75,27 +75,24 @@ def work_keys(w):
     return {priority.norm(w["name"]), priority.norm(w["site"])}
 
 
-def related(w, here, arts, limit=2):
-    """その作品に関係する、ほかの記事を最大2本: 1. その作品が主役の記事  2. その作品が登場する記事"""
+def related(w, here, arts):
+    """その作品が主役の記事（「〇〇好きにおすすめ」の〇〇がその作品）を返す。登場するだけの記事には案内しない"""
     keys = work_keys(w)
-    others = [a for a in arts if a is not here]
-    hero = []
-    for a in others:
+    for a in arts:
         m = re.match(r"(.+?)好きにおすすめ", a["タイトル"])
-        if m and priority.norm(m.group(1)) in keys:
-            hero.append(a)
-    also = [a for a in others if a not in hero and any(keys & work_keys(x) for x in a["works"])]
-    return ([("この作品が好きなら", a) for a in hero] + [("この記事にも登場", a) for a in also])[:limit]
+        if a is not here and m and priority.norm(m.group(1)) in keys:
+            return a
+    return None
 
 
-def work_html(i, w, book, series, campaigns, tag, links=()):
+def work_html(i, w, book, series, campaigns, tag, hero=None):
     link = (book or {}).get("url") or f"https://www.amazon.co.jp/dp/{w['asin']}" + (f"?tag={quote(tag)}" if tag else "")
     link = html.escape(link)
     color, label, price, under = offer(w, book, series, campaigns)
     img = (book or {}).get("image")
     cover = f'<img src="{html.escape(img)}" alt="{html.escape(w["name"])} 1巻の表紙" loading="lazy">' if img else f"<span>{html.escape(w['name'])}</span>"
     obi = f'<span class="obi {color}"><small>{label}</small>{price}</span>' if price else ""
-    more = "".join(f'<p class="more">{label}：<a href="/r/{a["id"]}/">{html.escape(a["タイトル"])}</a></p>' for label, a in links)
+    more = f'<p class="more"><a href="/r/{hero["id"]}/">{html.escape(w["name"])}好きにおすすめの漫画はこちら</a></p>' if hero else ""
     return f'''<section class="work">
   <a class="go" href="{link}" {REL}><span class="cover">{cover}</span>{obi}</a>
   <div class="head"><h2>{html.escape(w["name"])}</h2><p>{html.escape(w["author"])}{"　" + html.escape(w["total"]) if w["total"] else ""}</p>
